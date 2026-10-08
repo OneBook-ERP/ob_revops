@@ -3,8 +3,13 @@
 doc_events = {
 	"CRM Task": {
 		"validate": "ob_revops.tasks.outcomes.task_validate",
-		"on_update": "ob_revops.tasks.outcomes.task_on_update",
+		"on_update": [
+			"ob_revops.tasks.outcomes.task_on_update",
+			"ob_revops.tasks.calendar.task_on_update",
+		],
+		"on_trash": "ob_revops.tasks.calendar.task_on_trash",
 	},
+	"Event": {"on_update": "ob_revops.tasks.calendar.event_on_update"},
 	"CRM Call Log": {"on_update": "ob_revops.tasks.outcomes.call_log_on_update"},
 	"Task": {"before_insert": "ob_revops.tasks.marketing.task_before_insert"},
 }
