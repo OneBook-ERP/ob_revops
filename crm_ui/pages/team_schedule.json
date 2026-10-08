@@ -1,0 +1,8 @@
+{
+  "label": "Team Schedule",
+  "icon": "calendar-range",
+  "route": "Team Schedule",
+  "path": "/team-schedule",
+  "component": "tasks/TeamSchedule.vue",
+  "order": 31
+}

@@ -8,9 +8,10 @@
 				</div>
 			</template>
 			<template #right-header>
-				<Button variant="ghost" label="‹" aria-label="Previous day" @click="shift(-1)" />
+				<Button variant="ghost" label="‹" aria-label="Previous day" @click="shift(isWeek ? -7 : -1)" />
 				<Button :label="isToday ? 'Today' : 'Back to today'" :disabled="isToday" @click="goTo(null)" />
-				<Button variant="ghost" label="›" aria-label="Next day" @click="shift(1)" />
+				<Button variant="ghost" label="›" aria-label="Next day" @click="shift(isWeek ? 7 : 1)" />
+				<Button :label="isWeek ? 'Day' : 'Week'" @click="router.replace({ query: { ...route.query, view: isWeek ? undefined : 'week' } })" />
 				<span v-if="submitted" class="rounded bg-surface-green-2 px-2 py-1 text-sm text-ink-green-3">
 					Submitted · {{ submitted.name }} · {{ formatDuration(totalHours * 60) }}
 				</span>
@@ -31,6 +32,7 @@
 			{{ state.error.message }}
 		</p>
 
+		<MyWeek v-else-if="isWeek" :date="date" @open-day="(day) => router.replace({ query: { date: day } })" />
 		<div v-else class="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-1">
 			<aside
 				:class="['max-h-80 overflow-y-auto border-b p-4 lg:max-h-none lg:border-b-0 lg:border-r', removing ? 'border-outline-green-2 bg-surface-green-1' : 'border-outline-gray-2']"
@@ -144,15 +146,18 @@
 			@saved="reload"
 		/>
 		<SubmitDayDialog v-model:open="submitOpen" :date="date" :rows="timesheetRows" :total-hours="totalHours" @submitted="reload" />
+		<CompleteTaskDialog v-model:open="completing.open" :task="completing.item" @completed="completing.done = true" @update:open="onCompleteClosed" />
 	</div>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import ItemCard from '@/revops/components/ItemCard.vue'
+import CompleteTaskDialog from '@/revops/tasks/CompleteTaskDialog.vue'
+import MyWeek from '@/revops/tasks/MyWeek.vue'
 import SubmitDayDialog from '@/revops/components/SubmitDayDialog.vue'
 import TimeEntryDialog from '@/revops/components/TimeEntryDialog.vue'
 import { call } from '@/revops/api'
@@ -441,16 +446,19 @@ async function splitAt(block) {
 	reload()
 }
 
-async function completeTask(item, event) {
-	try {
-		await call('ob_revops.api.my_day.complete_crm_task', { name: item.name })
-		toast.success(`Done · ${item.title}`)
-	} catch (error) {
-		// The card stays, so its box must not look ticked.
-		if (event?.target) event.target.checked = false
-		toast.error(error.message)
-	}
-	reload()
+// Ticking a CRM task asks how it went and what comes next (tasks area).
+const isWeek = computed(() => route.query.view === 'week')
+const completing = reactive({ open: false, item: null, event: null, done: false })
+
+function completeTask(item, event) {
+	Object.assign(completing, { open: true, item, event, done: false })
+}
+
+function onCompleteClosed(isOpen) {
+	if (isOpen) return
+	// Cancelled: the card stays, so its box must not look ticked.
+	if (!completing.done && completing.event?.target) completing.event.target.checked = false
+	if (completing.done) reload()
 }
 
 function startResize(event, block) {

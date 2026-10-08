@@ -1,0 +1,8 @@
+{
+  "label": "Marketing Tasks",
+  "icon": "square-kanban",
+  "route": "Marketing Tasks",
+  "path": "/marketing-tasks",
+  "component": "tasks/MarketingTasks.vue",
+  "order": 30
+}

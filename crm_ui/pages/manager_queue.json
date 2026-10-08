@@ -1,0 +1,8 @@
+{
+  "label": "Manager Queue",
+  "icon": "inbox",
+  "route": "Manager Queue",
+  "path": "/manager-queue",
+  "component": "tasks/ManagerQueue.vue",
+  "order": 32
+}
