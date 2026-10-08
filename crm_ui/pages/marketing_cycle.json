@@ -1,0 +1,8 @@
+{
+  "label": "Marketing Cycle",
+  "icon": "refresh-cw",
+  "route": "Marketing Cycle",
+  "path": "/marketing-cycle",
+  "component": "cycle/MarketingCycle.vue",
+  "order": 40
+}
