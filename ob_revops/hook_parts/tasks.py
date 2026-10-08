@@ -6,7 +6,11 @@ doc_events = {
 		"on_update": "ob_revops.tasks.outcomes.task_on_update",
 	},
 	"CRM Call Log": {"on_update": "ob_revops.tasks.outcomes.call_log_on_update"},
+	"Task": {"before_insert": "ob_revops.tasks.marketing.task_before_insert"},
 }
+
+after_install = "ob_revops.tasks.setup.after_migrate"
+after_migrate = "ob_revops.tasks.setup.after_migrate"
 
 scheduler_events = {
 	"cron": {
