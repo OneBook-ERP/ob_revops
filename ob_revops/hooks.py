@@ -275,7 +275,12 @@ after_migrate = "ob_revops.setup.after_migrate"
 
 
 # Each area of the app declares its hooks in ob_revops/hook_parts/<area>.py.
+from ob_revops.hook_parts import listed as _listed_hooks  # noqa: E402
 from ob_revops.hook_parts import merged as _merged_hooks  # noqa: E402
+
+# Core setup first, then each area's own (lists of dotted paths).
+after_install = [after_install, *_listed_hooks("after_install")]
+after_migrate = [after_migrate, *_listed_hooks("after_migrate")]
 
 doc_events = _merged_hooks("doc_events")
 scheduler_events = _merged_hooks("scheduler_events")
