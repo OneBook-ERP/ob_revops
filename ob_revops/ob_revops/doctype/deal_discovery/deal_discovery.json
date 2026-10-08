@@ -1,0 +1,280 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-10-08 12:00:00.000000",
+ "description": "Structured notes from the discovery meeting on a deal: current system, users, modules, pain, timeline and budget.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "deal",
+  "organization",
+  "meeting_on",
+  "attendees",
+  "system_section",
+  "current_system",
+  "current_system_notes",
+  "system_col",
+  "users_count",
+  "branches",
+  "modules_section",
+  "mod_accounting",
+  "mod_selling",
+  "mod_buying",
+  "mod_stock",
+  "mod_manufacturing",
+  "modules_col",
+  "mod_quality",
+  "mod_hr_payroll",
+  "mod_projects",
+  "mod_gst",
+  "mod_crm",
+  "other_modules",
+  "pain_section",
+  "pain_points",
+  "pain_col",
+  "pain_impact",
+  "timeline_section",
+  "go_live_by",
+  "timeline_driver",
+  "decision_maker",
+  "timeline_col",
+  "budget_band",
+  "budget_notes",
+  "next_step"
+ ],
+ "fields": [
+  {
+   "fieldname": "deal",
+   "fieldtype": "Link",
+   "label": "Deal",
+   "options": "CRM Deal",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "organization",
+   "fieldtype": "Data",
+   "label": "Organization",
+   "fetch_from": "deal.organization",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "meeting_on",
+   "fieldtype": "Datetime",
+   "label": "Discovery Meeting On"
+  },
+  {
+   "fieldname": "attendees",
+   "fieldtype": "Small Text",
+   "label": "Who Attended"
+  },
+  {
+   "fieldname": "system_section",
+   "fieldtype": "Section Break",
+   "label": "Current System"
+  },
+  {
+   "fieldname": "current_system",
+   "fieldtype": "Select",
+   "label": "Current System",
+   "options": "\nTally\nExcel / Paper\nBusy\nMarg\nZoho\nOdoo\nSAP Business One\nOther ERP\nCustom Software\nNone"
+  },
+  {
+   "fieldname": "current_system_notes",
+   "fieldtype": "Small Text",
+   "label": "What Works and What Doesn't"
+  },
+  {
+   "fieldname": "system_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "users_count",
+   "fieldtype": "Int",
+   "label": "Users Who Will Log In"
+  },
+  {
+   "fieldname": "branches",
+   "fieldtype": "Int",
+   "label": "Branches / Plants / Warehouses"
+  },
+  {
+   "fieldname": "modules_section",
+   "fieldtype": "Section Break",
+   "label": "Modules Needed"
+  },
+  {
+   "fieldname": "mod_accounting",
+   "fieldtype": "Check",
+   "label": "Accounting",
+   "default": "0"
+  },
+  {
+   "fieldname": "mod_selling",
+   "fieldtype": "Check",
+   "label": "Selling",
+   "default": "0"
+  },
+  {
+   "fieldname": "mod_buying",
+   "fieldtype": "Check",
+   "label": "Buying",
+   "default": "0"
+  },
+  {
+   "fieldname": "mod_stock",
+   "fieldtype": "Check",
+   "label": "Stock / Inventory",
+   "default": "0"
+  },
+  {
+   "fieldname": "mod_manufacturing",
+   "fieldtype": "Check",
+   "label": "Manufacturing",
+   "default": "0"
+  },
+  {
+   "fieldname": "modules_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "mod_quality",
+   "fieldtype": "Check",
+   "label": "Quality",
+   "default": "0"
+  },
+  {
+   "fieldname": "mod_hr_payroll",
+   "fieldtype": "Check",
+   "label": "HR & Payroll",
+   "default": "0"
+  },
+  {
+   "fieldname": "mod_projects",
+   "fieldtype": "Check",
+   "label": "Projects",
+   "default": "0"
+  },
+  {
+   "fieldname": "mod_gst",
+   "fieldtype": "Check",
+   "label": "GST / E-invoice / E-way bill",
+   "default": "0"
+  },
+  {
+   "fieldname": "mod_crm",
+   "fieldtype": "Check",
+   "label": "CRM",
+   "default": "0"
+  },
+  {
+   "fieldname": "other_modules",
+   "fieldtype": "Data",
+   "label": "Other Modules / Integrations"
+  },
+  {
+   "fieldname": "pain_section",
+   "fieldtype": "Section Break",
+   "label": "Pain"
+  },
+  {
+   "fieldname": "pain_points",
+   "fieldtype": "Small Text",
+   "label": "Pain Points (in their words)"
+  },
+  {
+   "fieldname": "pain_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pain_impact",
+   "fieldtype": "Small Text",
+   "label": "Cost of the Pain"
+  },
+  {
+   "fieldname": "timeline_section",
+   "fieldtype": "Section Break",
+   "label": "Timeline and Budget"
+  },
+  {
+   "fieldname": "go_live_by",
+   "fieldtype": "Date",
+   "label": "Wants to Go Live By"
+  },
+  {
+   "fieldname": "timeline_driver",
+   "fieldtype": "Data",
+   "label": "Why Then"
+  },
+  {
+   "fieldname": "decision_maker",
+   "fieldtype": "Data",
+   "label": "Decision Maker"
+  },
+  {
+   "fieldname": "timeline_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "budget_band",
+   "fieldtype": "Select",
+   "label": "Budget (implementation)",
+   "options": "\nUnder ₹2L\n₹2L – ₹5L\n₹5L – ₹10L\nAbove ₹10L\nNot Shared"
+  },
+  {
+   "fieldname": "budget_notes",
+   "fieldtype": "Small Text",
+   "label": "Budget Notes"
+  },
+  {
+   "fieldname": "next_step",
+   "fieldtype": "Data",
+   "label": "Agreed Next Step"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OB RevOps",
+ "name": "Deal Discovery",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "organization",
+ "track_changes": 1
+}

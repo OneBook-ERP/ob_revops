@@ -1,0 +1,174 @@
+{% extends "templates/web.html" %}
+
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block title %}{{ _("Book a demo") }}{% endblock %}
+
+{% block page_content %}
+<style>
+	body { background: var(--subtle-fg, #f8f8f8); }
+	.bd { max-width: 560px; margin: 48px auto; padding: 0 16px; font-size: 15px; color: var(--text-color, #1f272e); }
+	.bd-card { background: var(--fg-color, #fff); border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 28px; }
+	.bd h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+	.bd .muted { color: var(--text-muted, #6c7680); }
+	.bd h2 { font-size: 14px; font-weight: 600; margin: 24px 0 10px; text-transform: none; }
+	.bd-days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+	.bd-chip { flex: 0 0 auto; border: 1px solid var(--border-color, #e2e6e9); background: none; border-radius: 8px; padding: 8px 12px; text-align: center; cursor: pointer; line-height: 1.3; color: inherit; }
+	.bd-chip small { display: block; color: var(--text-muted, #6c7680); font-size: 12px; }
+	.bd-chip.on { border-color: #171717; background: #171717; color: #fff; }
+	.bd-chip.on small { color: #d4d4d4; }
+	.bd-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+	.bd-form { display: grid; gap: 10px; margin-top: 8px; }
+	.bd-form input, .bd-form textarea { width: 100%; border: 1px solid var(--border-color, #e2e6e9); border-radius: 8px; padding: 9px 11px; font: inherit; background: var(--fg-color, #fff); color: inherit; }
+	.bd-btn { border: 0; border-radius: 8px; padding: 10px 14px; background: #171717; color: #fff; font-weight: 500; cursor: pointer; }
+	.bd-btn[disabled] { opacity: .5; cursor: default; }
+	.bd-error { color: #c0392b; margin-top: 10px; }
+	[hidden] { display: none !important; }
+</style>
+
+<div class="bd">
+	<div class="bd-card">
+		<div id="bd-loading" class="muted">{{ _("Loading free times…") }}</div>
+		<div id="bd-invalid" hidden>
+			<h1>{{ _("This link has expired") }}</h1>
+			<p class="muted" id="bd-invalid-text"></p>
+		</div>
+		<div id="bd-main" hidden>
+			<h1>{{ _("Book a demo of OneBook") }}</h1>
+			<div class="muted" id="bd-sub"></div>
+			<p class="muted" id="bd-none" hidden>{{ _("No free times in the next two weeks. Reply to our email and we will find one.") }}</p>
+			<div id="bd-pick">
+				<h2>{{ _("Pick a day") }}</h2>
+				<div class="bd-days" id="bd-days"></div>
+				<h2>{{ _("Pick a time") }}</h2>
+				<div class="bd-slots" id="bd-slots"></div>
+			</div>
+			<form class="bd-form" id="bd-form" hidden>
+				<h2 id="bd-when"></h2>
+				<input name="name" required maxlength="140" placeholder="{{ _('Your name') }}" autocomplete="name">
+				<input name="email" type="email" required maxlength="140" placeholder="{{ _('Work email') }}" autocomplete="email">
+				<textarea name="notes" rows="3" maxlength="1000" placeholder="{{ _('Anything we should prepare? (optional)') }}"></textarea>
+				<button class="bd-btn" type="submit" id="bd-submit">{{ _("Confirm booking") }}</button>
+				<div class="bd-error" id="bd-error" hidden></div>
+			</form>
+		</div>
+		<div id="bd-done" hidden>
+			<h1>{{ _("You're booked") }}</h1>
+			<p class="muted" id="bd-done-text"></p>
+		</div>
+	</div>
+</div>
+
+<script>
+(() => {
+	const key = new URLSearchParams(location.search).get('k') || ''
+	const api = 'ob_revops.sales.booking.'
+	const $ = (id) => document.getElementById(id)
+	const state = { days: [], day: null, slot: null, minutes: 45 }
+
+	const dayLabel = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' })
+	const dateLabel = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+
+	async function request(method, options = {}) {
+		const response = await fetch('/api/method/' + api + method, {
+			headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+			...options,
+		})
+		const body = await response.json().catch(() => ({}))
+		if (!response.ok) {
+			let message = response.status === 429 ? '{{ _("Too many tries. Wait a little and try again.") }}' : ''
+			try { message = message || JSON.parse(JSON.parse(body._server_messages)[0]).message } catch (e) {}
+			throw new Error(message || '{{ _("Something went wrong. Try again.") }}')
+		}
+		return body.message
+	}
+
+	function button(className, html, onClick) {
+		const el = document.createElement('button')
+		el.type = 'button'
+		el.className = className
+		el.innerHTML = html
+		el.addEventListener('click', onClick)
+		return el
+	}
+
+	function renderDays() {
+		$('bd-days').replaceChildren(...state.days.map((d) =>
+			button('bd-chip' + (d.date === state.day ? ' on' : ''), `${dayLabel(d.date)}<small>${dateLabel(d.date)}</small>`, () => {
+				state.day = d.date
+				state.slot = null
+				render()
+			})))
+	}
+
+	function renderSlots() {
+		const day = state.days.find((d) => d.date === state.day)
+		$('bd-slots').replaceChildren(...(day ? day.slots : []).map((s) =>
+			button('bd-chip' + (s === state.slot ? ' on' : ''), s, () => {
+				state.slot = s
+				render()
+			})))
+	}
+
+	function render() {
+		renderDays()
+		renderSlots()
+		$('bd-form').hidden = !state.slot
+		if (state.slot) {
+			$('bd-when').textContent = `${dayLabel(state.day)} ${dateLabel(state.day)}, ${state.slot} · ${state.minutes} min`
+		}
+	}
+
+	async function load() {
+		try {
+			const page = await request('get_page?k=' + encodeURIComponent(key))
+			state.days = page.days
+			state.minutes = page.minutes
+			state.day = page.days[0]?.date || null
+			$('bd-sub').textContent = page.organization
+				? `{{ _("With") }} ${page.with} · ${page.organization}`
+				: `{{ _("With") }} ${page.with}`
+			$('bd-none').hidden = page.days.length > 0
+			$('bd-pick').hidden = page.days.length === 0
+			$('bd-main').hidden = false
+			render()
+		} catch (error) {
+			$('bd-invalid-text').textContent = error.message
+			$('bd-invalid').hidden = false
+		} finally {
+			$('bd-loading').hidden = true
+		}
+	}
+
+	$('bd-form').addEventListener('submit', async (event) => {
+		event.preventDefault()
+		const form = new FormData(event.target)
+		$('bd-submit').disabled = true
+		$('bd-error').hidden = true
+		try {
+			await request('book', {
+				method: 'POST',
+				body: JSON.stringify({
+					k: key,
+					start: `${state.day} ${state.slot}`,
+					name: form.get('name'),
+					email: form.get('email'),
+					notes: form.get('notes'),
+				}),
+			})
+			$('bd-main').hidden = true
+			$('bd-done-text').textContent = `${dayLabel(state.day)} ${dateLabel(state.day)} {{ _("at") }} ${state.slot}. {{ _("We will send the meeting details to") }} ${form.get('email')}.`
+			$('bd-done').hidden = false
+		} catch (error) {
+			$('bd-error').textContent = error.message
+			$('bd-error').hidden = false
+			$('bd-submit').disabled = false
+			load()
+		}
+	})
+
+	load()
+})()
+</script>
+{% endblock %}

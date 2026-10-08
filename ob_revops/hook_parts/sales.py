@@ -1,0 +1,19 @@
+"""Hooks for the sales cycle: cadence, proposal approval, hand-off, renewals."""
+
+doc_events = {
+	"CRM Call Log": {"after_insert": "ob_revops.sales.cadence.on_call_log"},
+	"CRM Task": {"on_update": "ob_revops.sales.cadence.on_task_update"},
+	"CRM Deal": {
+		"validate": ["ob_revops.sales.proposal.guard_stage", "ob_revops.sales.handoff.before_save"],
+		"on_update": "ob_revops.sales.handoff.after_save",
+	},
+	"Quotation": {
+		"on_update": "ob_revops.sales.proposal.on_quotation_change",
+		"on_submit": "ob_revops.sales.proposal.on_quotation_change",
+		"on_update_after_submit": "ob_revops.sales.proposal.on_quotation_change",
+	},
+}
+
+scheduler_events = {"daily": ["ob_revops.sales.after_sale.book_renewal_tasks"]}
+
+after_migrate = "ob_revops.sales.setup.after_migrate"
