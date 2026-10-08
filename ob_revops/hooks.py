@@ -298,3 +298,8 @@ standard_dropdown_items = [
 		"is_standard": 0,
 	},
 ]
+
+website_route_rules = [
+	{"from_route": "/revops/<path:app_path>", "to_route": "revops"},
+	{"from_route": "/revops", "to_route": "revops"},
+]
