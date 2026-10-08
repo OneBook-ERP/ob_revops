@@ -212,6 +212,12 @@ Apollo falls under India's DPDP Act: consent wording on forms comes first.
   reviewed before they reach atom.
 - **No real PII leaves atom.** Dev data is synthetic, shaped like atom's
   distribution (sources, statuses, months, deal sizes), never copied rows.
+  `ob_revops/demo.py` seeds it (`bench --site project.localhost execute
+  ob_revops.demo.seed`, undo with `.clear`): ~105 leads Jun–Oct 2026 across
+  every channel, 9 campaigns, deals with value splits, tasks, notes and
+  backdated status history. It refuses to run outside dev sites. If `bench
+  execute` reports `name 'ob_revops' is not defined`, the function raised —
+  run it from a Python shell to see the real error.
 - Credentials (ad platform tokens, Apollo key) live in Password fields or
   `site_config.json`, never in the repo.
 - Tests: `bench --site project-test.localhost run-tests --app ob_revops`.
