@@ -1,0 +1,8 @@
+{
+  "label": "Insights",
+  "icon": "chart-column-increasing",
+  "route": "Insights",
+  "path": "/insights",
+  "component": "insights/Insights.vue",
+  "order": 60
+}
