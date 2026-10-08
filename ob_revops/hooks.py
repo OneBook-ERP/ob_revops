@@ -284,22 +284,3 @@ doc_events = {
 		"validate": "ob_revops.rules.deal_validate",
 	},
 }
-
-# CRM syncs this hook into FCRM Settings -> dropdown_items on every migrate
-# (crm/fcrm/doctype/fcrm_settings/fcrm_settings.py: sync_table). Non-standard,
-# so CRM's user menu opens the route instead of looking for a built-in handler.
-standard_dropdown_items = [
-	{
-		"name1": "ob_revops_my_day",
-		"label": "My Day",
-		"type": "Route",
-		"route": "/revops/my-day",
-		"icon": "calendar",
-		"is_standard": 0,
-	},
-]
-
-website_route_rules = [
-	{"from_route": "/revops/<path:app_path>", "to_route": "revops"},
-	{"from_route": "/revops", "to_route": "revops"},
-]

@@ -19,6 +19,7 @@ class TestMyDaySetup(IntegrationTestCase):
 		self.assertEqual(settings.crm_activity_type, "Sales")
 		self.assertEqual(settings.closing_window_days, 14)
 
-	def test_crm_menu_offers_my_day(self):
+	def test_my_day_lives_in_the_sidebar_not_the_user_menu(self):
+		# An earlier build put My Day in CRM's user menu; the sidebar replaced it.
 		routes = [row.route for row in frappe.get_single("FCRM Settings").dropdown_items]
-		self.assertIn("/revops/my-day", routes)
+		self.assertNotIn("/revops/my-day", routes)

@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "ob_revops",
+  "scripts": {
+    "build": "node crm_ui/build.mjs"
+  }
+}

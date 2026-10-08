@@ -1,0 +1,101 @@
+// Build CRM's own frontend with OneBook's additions, served in place of CRM's.
+//
+// Frappe serves a www page from the app installed last
+// (frappe/website/page_renderers/template_page.py walks installed apps in
+// reverse), and ob_revops is installed after crm, so ob_revops/www/crm.html
+// replaces CRM's /crm page. This script makes that page from CRM's current
+// source every build: copy it, apply a few anchored edits, add src/revops, build.
+//
+// Each edit names the exact text it expects. When a CRM release changes that
+// text the build stops with the edit's name, instead of shipping a CRM that
+// quietly lost our page or lost CRM's own change.
+
+import { cpSync, existsSync, readFileSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import path from 'node:path'
+
+const here = import.meta.dirname
+const app = path.resolve(here, '..')
+const crmFrontend = path.resolve(app, '../crm/frontend')
+// Sits at apps/ob_revops/crm_frontend so CRM's relative paths
+// ('../../frappe/ui/src' and friends) still resolve to the same places.
+const work = path.join(app, 'crm_frontend')
+const outDir = path.join(app, 'ob_revops/public/crm')
+const htmlTarget = path.join(app, 'ob_revops/www/crm.html')
+const BASE = '/assets/ob_revops/crm/'
+
+const EDITS = [
+	{
+		name: 'sidebar: My Day after Dashboard',
+		file: 'src/utils/navigation.js',
+		find: `    route: 'Dashboard',\n    desktopOnly: true,\n  },\n`,
+		replace: `    route: 'Dashboard',\n    desktopOnly: true,\n  },\n  { label: 'My Day', icon: LucideCalendarClock, route: 'My Day', desktopOnly: true },\n`,
+	},
+	{
+		name: 'sidebar: My Day icon',
+		file: 'src/utils/navigation.js',
+		find: `import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'\n`,
+		replace: `import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'\nimport LucideCalendarClock from '~icons/lucide/calendar-clock'\n`,
+	},
+	{
+		name: 'router: /my-day',
+		file: 'src/router.js',
+		find: `    component: () => import('@/pages/Dashboard.vue'),\n  },\n`,
+		replace: `    component: () => import('@/pages/Dashboard.vue'),\n  },\n  {\n    path: '/my-day',\n    name: 'My Day',\n    component: () => import('@/revops/pages/MyDay.vue'),\n  },\n`,
+	},
+	{
+		name: 'vite: build into ob_revops',
+		file: 'vite.config.js',
+		find: `        indexHtmlPath: '../crm/www/crm.html',\n`,
+		replace: `        outDir: '../ob_revops/public/crm',\n        indexHtmlPath: '../ob_revops/crm_frontend/dist-index.html',\n`,
+	},
+]
+
+function step(message) {
+	console.log(`[ob_revops crm build] ${message}`)
+}
+
+function applyEdit({ name, file, find, replace }) {
+	const target = path.join(work, file)
+	const source = readFileSync(target, 'utf8')
+	const count = source.split(find).length - 1
+	if (count !== 1) {
+		throw new Error(
+			`Edit "${name}" expected its anchor once in ${file}, found it ${count} times. ` +
+				'CRM changed this file; update the edit in ob_revops/crm_ui/build.mjs.',
+		)
+	}
+	writeFileSync(target, source.replace(find, replace))
+}
+
+if (!existsSync(path.join(crmFrontend, 'node_modules'))) {
+	throw new Error(`CRM's frontend has no node_modules at ${crmFrontend}. Run "bench build --app crm" first.`)
+}
+
+step('copying CRM frontend')
+rmSync(work, { recursive: true, force: true })
+cpSync(crmFrontend, work, {
+	recursive: true,
+	filter: (source) => !/[\\/](node_modules|dist)$/.test(source),
+})
+// Reuse CRM's installed packages rather than installing a second copy.
+symlinkSync(path.join(crmFrontend, 'node_modules'), path.join(work, 'node_modules'), 'dir')
+
+step('adding src/revops')
+cpSync(path.join(here, 'src/revops'), path.join(work, 'src/revops'), { recursive: true })
+
+for (const edit of EDITS) {
+	step(`edit: ${edit.name}`)
+	applyEdit(edit)
+}
+
+step('building')
+execFileSync(path.join(work, 'node_modules/.bin/vite'), ['build', `--base=${BASE}`], {
+	cwd: work,
+	stdio: 'inherit',
+})
+
+// Only a finished build replaces /crm. Until this line runs, Frappe keeps
+// serving CRM's own page (or the previous good build).
+copyFileSync(path.join(outDir, 'index.html'), htmlTarget)
+step(`done: ${path.relative(app, htmlTarget)} now serves /crm`)

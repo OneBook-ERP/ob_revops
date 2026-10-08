@@ -57,5 +57,6 @@ jspm_packages/
 .superpowers/
 
 # Frontend build output
-ob_revops/public/frontend/
-ob_revops/www/revops.html
+ob_revops/public/crm/
+ob_revops/www/crm.html
+crm_frontend/

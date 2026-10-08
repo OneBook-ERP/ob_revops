@@ -27,7 +27,8 @@ def get_day(date):
 	assert_internal()
 	user = frappe.session.user
 	day = getdate(date)
-	window = cint(frappe.get_cached_doc("FCRM Settings").get("closing_window_days")) or 14
+	settings = frappe.get_cached_doc("FCRM Settings")
+	window = cint(settings.get("closing_window_days")) or 14
 
 	groups = {
 		"crm_tasks": crm_tasks(user),
@@ -49,7 +50,12 @@ def get_day(date):
 		groups[key] = waiting
 	groups["carried_over"] = carried_over
 
-	return {"date": str(day), "blocks": day_blocks(user, day), "groups": groups}
+	return {
+		"date": str(day),
+		"blocks": day_blocks(user, day),
+		"groups": groups,
+		"settings": {"crm_activity_type": settings.get("crm_activity_type")},
+	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -249,8 +255,10 @@ def record_title(doctype, name):
 		parts = [part for part in (lead.get("lead_name"), lead.get("organization")) if part]
 		return " · ".join(parts) or name
 	if doctype == "CRM Deal":
-		deal = frappe.db.get_value("CRM Deal", name, ["organization", "lead_name"], as_dict=True) or {}
-		return deal.get("organization") or deal.get("lead_name") or name
+		deal = frappe.db.get_value(
+			"CRM Deal", name, ["organization", "organization_name", "lead_name"], as_dict=True
+		) or {}
+		return deal.get("organization") or deal.get("organization_name") or deal.get("lead_name") or name
 	if doctype == "CRM Task":
 		return frappe.db.get_value("CRM Task", name, "title") or name
 	return name

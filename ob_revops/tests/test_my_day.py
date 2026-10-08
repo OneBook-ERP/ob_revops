@@ -160,6 +160,15 @@ class TestGroups(MyDayCase):
 		self.assertEqual(item["route"], f"/crm/leads/{lead.name}")
 
 
+	def test_a_deal_without_an_organization_link_reads_as_its_organization_name(self):
+		deal = self.deal(organization_name="Pandian Foundry", expected_closure_date=add_days(today(), 2))
+		item = next(i for i in self.day()["groups"]["closing_soon"] if i["name"] == deal.name)
+		self.assertEqual(item["title"], "Pandian Foundry")
+
+	def test_the_day_says_which_activity_crm_time_is_logged_as(self):
+		self.assertEqual(self.day()["settings"]["crm_activity_type"], "Sales")
+
+
 class TestBooking(MyDayCase):
 	def test_an_item_booked_today_leaves_the_column(self):
 		lead = self.lead()

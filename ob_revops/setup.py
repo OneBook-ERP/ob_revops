@@ -37,6 +37,10 @@ def after_migrate():
 	sync_crm_menu()
 
 
+# An earlier build put My Day in CRM's user menu; it lives in the sidebar now.
+RETIRED_MENU_ITEMS = ("ob_revops_my_day",)
+
+
 def ensure_activity_type():
 	"""CRM time goes on the timesheet under this activity type."""
 	if not frappe.db.exists("Activity Type", MY_DAY_ACTIVITY_TYPE):
@@ -52,6 +56,8 @@ def sync_crm_menu():
 	from crm.fcrm.doctype.fcrm_settings.fcrm_settings import sync_table
 
 	sync_table("dropdown_items", "standard_dropdown_items")
+	# CRM's sync only drops standard items, and the retired one was not standard.
+	frappe.db.delete("CRM Dropdown Item", {"parenttype": "FCRM Settings", "name1": ["in", RETIRED_MENU_ITEMS]})
 
 
 def ensure_custom_fields():
