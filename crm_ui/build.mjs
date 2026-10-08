@@ -16,7 +16,8 @@ import path from 'node:path'
 
 const here = import.meta.dirname
 const app = path.resolve(here, '..')
-const crmFrontend = path.resolve(app, '../crm/frontend')
+// Overridable so a check can build against a CRM whose code has moved.
+const crmFrontend = process.env.OB_REVOPS_CRM_FRONTEND || path.resolve(app, '../crm/frontend')
 // Sits at apps/ob_revops/crm_frontend so CRM's relative paths
 // ('../../frappe/ui/src' and friends) still resolve to the same places.
 const work = path.join(app, 'crm_frontend')
@@ -49,6 +50,14 @@ const EDITS = [
 		find: `        indexHtmlPath: '../crm/www/crm.html',\n`,
 		replace: `        outDir: '../ob_revops/public/crm',\n        indexHtmlPath: '../ob_revops/crm_frontend/dist-index.html',\n`,
 	},
+	{
+		// Source maps roughly double the build's memory; on a shared bench
+		// box that got the build killed (exit 137). Production needs none.
+		name: 'vite: no source maps',
+		file: 'vite.config.js',
+		find: `        sourcemap: true,\n`,
+		replace: `        sourcemap: false,\n`,
+	},
 ]
 
 function step(message) {
@@ -68,34 +77,49 @@ function applyEdit({ name, file, find, replace }) {
 	writeFileSync(target, source.replace(find, replace))
 }
 
-if (!existsSync(path.join(crmFrontend, 'node_modules'))) {
-	throw new Error(`CRM's frontend has no node_modules at ${crmFrontend}. Run "bench build --app crm" first.`)
+// A build that cannot finish must not leave the previous CRM bundle serving
+// /crm against a newer CRM backend, and must not fail `bench build` for every
+// other app. Removing the page first means a failure falls back to CRM's own.
+rmSync(htmlTarget, { force: true })
+
+try {
+	if (!existsSync(path.join(crmFrontend, 'node_modules'))) {
+		throw new Error(`CRM's frontend has no node_modules at ${crmFrontend}. Run "bench build --app crm" first.`)
+	}
+
+	step('copying CRM frontend')
+	rmSync(work, { recursive: true, force: true })
+	cpSync(crmFrontend, work, {
+		recursive: true,
+		filter: (source) => !/[\\/](node_modules|dist)$/.test(source),
+	})
+	// Reuse CRM's installed packages rather than installing a second copy.
+	symlinkSync(path.join(crmFrontend, 'node_modules'), path.join(work, 'node_modules'), 'dir')
+
+	step('adding src/revops')
+	cpSync(path.join(here, 'src/revops'), path.join(work, 'src/revops'), { recursive: true })
+
+	for (const edit of EDITS) {
+		step(`edit: ${edit.name}`)
+		applyEdit(edit)
+	}
+
+	step('building')
+	execFileSync(path.join(work, 'node_modules/.bin/vite'), ['build', `--base=${BASE}`], {
+		cwd: work,
+		stdio: 'inherit',
+	})
+
+	// Only a finished build replaces /crm. Until this line runs, Frappe keeps
+	// serving CRM's own page (or the previous good build).
+	copyFileSync(path.join(outDir, 'index.html'), htmlTarget)
+	step(`done: ${path.relative(app, htmlTarget)} now serves /crm`)
+} catch (error) {
+	console.error(
+		'\n' +
+			'='.repeat(72) +
+			`\n[ob_revops] CRM override NOT built: ${error.message}\n` +
+			'/crm is serving Frappe CRM without My Day until this is fixed in ob_revops/crm_ui/build.mjs.\n' +
+			'='.repeat(72),
+	)
 }
-
-step('copying CRM frontend')
-rmSync(work, { recursive: true, force: true })
-cpSync(crmFrontend, work, {
-	recursive: true,
-	filter: (source) => !/[\\/](node_modules|dist)$/.test(source),
-})
-// Reuse CRM's installed packages rather than installing a second copy.
-symlinkSync(path.join(crmFrontend, 'node_modules'), path.join(work, 'node_modules'), 'dir')
-
-step('adding src/revops')
-cpSync(path.join(here, 'src/revops'), path.join(work, 'src/revops'), { recursive: true })
-
-for (const edit of EDITS) {
-	step(`edit: ${edit.name}`)
-	applyEdit(edit)
-}
-
-step('building')
-execFileSync(path.join(work, 'node_modules/.bin/vite'), ['build', `--base=${BASE}`], {
-	cwd: work,
-	stdio: 'inherit',
-})
-
-// Only a finished build replaces /crm. Until this line runs, Frappe keeps
-// serving CRM's own page (or the previous good build).
-copyFileSync(path.join(outDir, 'index.html'), htmlTarget)
-step(`done: ${path.relative(app, htmlTarget)} now serves /crm`)

@@ -99,6 +99,16 @@ class TestGroups(MyDayCase):
 		self.assertIn(mine.name, names)
 		self.assertNotIn(done.name, names)
 
+	def test_an_overdue_task_is_listed_even_behind_fifty_newer_ones(self):
+		overdue = frappe.get_doc(
+			{"doctype": "CRM Task", "title": "Old promise", "assigned_to": self.user, "status": "Todo", "due_date": f"{add_days(today(), -20)} 10:00:00"}
+		).insert(ignore_permissions=True)
+		for index in range(55):
+			frappe.get_doc(
+				{"doctype": "CRM Task", "title": f"Later {index}", "assigned_to": self.user, "status": "Todo", "due_date": f"{add_days(today(), 5)} 10:00:00"}
+			).insert(ignore_permissions=True)
+		self.assertEqual(self.names("crm_tasks")[0], overdue.name)
+
 	def test_a_revisit_due_today_is_listed(self):
 		lead = self.lead()
 		lead.status = "Nurture"

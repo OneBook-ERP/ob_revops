@@ -65,15 +65,24 @@
 			</aside>
 
 			<div ref="timelineRef" class="min-h-0 overflow-y-auto">
-				<div class="relative" :style="{ height: `${HOURS.length * HOUR_PX}px` }" role="list" aria-label="Timeline">
+				<!-- Drops are handled here, not on the hour rows: blocks sit on top of
+				the rows, so a drop over a block (moving one half an hour) never
+				reached a row. Events from blocks bubble up to this container. -->
+				<div
+					ref="gridRef"
+					class="relative"
+					:style="{ height: `${HOURS.length * HOUR_PX}px` }"
+					role="list"
+					aria-label="Timeline"
+					@dragover.prevent="onTimelineDragOver"
+					@dragleave="onTimelineDragLeave"
+					@drop.prevent="onTimelineDrop"
+				>
 					<div
 						v-for="hour in HOURS"
 						:key="hour"
 						:class="['absolute inset-x-0 flex border-t border-outline-gray-1', dropHour === hour && 'bg-surface-gray-2']"
 						:style="{ top: `${(hour - START_HOUR) * HOUR_PX}px`, height: `${HOUR_PX}px` }"
-						@dragover.prevent="dropHour = hour"
-						@dragleave="dropHour = null"
-						@drop.prevent="onDrop($event, hour)"
 					>
 						<span class="w-16 shrink-0 pr-3 pt-1 text-right text-sm tabular-nums text-ink-gray-4">{{ clockLabel(hour * 60) }}</span>
 					</div>
@@ -262,6 +271,7 @@ const nowTop = computed(() => {
 
 const dropHour = ref(null)
 const timelineRef = ref(null)
+const gridRef = ref(null)
 const dragging = ref(null)
 const entryOpen = ref(false)
 const editingBlock = ref(null)
@@ -318,13 +328,28 @@ function onAsideDrop() {
 	if (payload?.block) removeBlock(payload.block)
 }
 
-function onDrop(event, hour) {
+/** The half hour under the pointer, in minutes from midnight. */
+function minuteAt(event) {
+	const offset = event.clientY - gridRef.value.getBoundingClientRect().top
+	const slots = Math.max(0, Math.floor(offset / (HOUR_PX / 2)))
+	return Math.min(END_HOUR * 60, START_HOUR * 60 + slots * 30)
+}
+
+function onTimelineDragOver(event) {
+	if (!dragging.value || locked.value) return
+	dropHour.value = Math.floor(minuteAt(event) / 60)
+}
+
+function onTimelineDragLeave(event) {
+	if (!event.currentTarget.contains(event.relatedTarget)) dropHour.value = null
+}
+
+function onTimelineDrop(event) {
 	dropHour.value = null
 	const payload = dragging.value
 	dragging.value = null
 	if (locked.value || !payload) return
-	const rect = event.currentTarget.getBoundingClientRect()
-	const startMin = hour * 60 + (event.clientY - rect.top >= HOUR_PX / 2 ? 30 : 0)
+	const startMin = minuteAt(event)
 	if (payload.block) return moveBlock(payload.block, startMin, startMin + blockDuration(payload.block))
 	scheduleItem(payload.item, startMin)
 }

@@ -103,14 +103,25 @@ def complete_crm_task(name):
 
 
 def crm_tasks(user):
+	open_mine = {"assigned_to": user, "status": ["not in", TASK_CLOSED]}
+	fields = ["name", "title", "due_date", "reference_doctype", "reference_docname"]
+	# Soonest due first, in SQL, so the limit never drops the overdue ones;
+	# undated tasks fill whatever room is left.
 	rows = frappe.get_all(
 		"CRM Task",
-		filters={"assigned_to": user, "status": ["not in", TASK_CLOSED]},
-		fields=["name", "title", "due_date", "reference_doctype", "reference_docname"],
+		filters={**open_mine, "due_date": ["is", "set"]},
+		fields=fields,
+		order_by="due_date asc",
 		limit=GROUP_LIMIT,
 	)
-	# Undated tasks after dated ones, soonest first.
-	rows.sort(key=lambda row: (row.due_date is None, str(row.due_date or "")))
+	if len(rows) < GROUP_LIMIT:
+		rows += frappe.get_all(
+			"CRM Task",
+			filters={**open_mine, "due_date": ["is", "not set"]},
+			fields=fields,
+			order_by="creation desc",
+			limit=GROUP_LIMIT - len(rows),
+		)
 	return [
 		_item(
 			"crm_tasks",

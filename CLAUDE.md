@@ -94,16 +94,19 @@ Constraints, …) rather than duplicating them.
 | Dev site | `project.localhost` |
 | Test site | `project-test.localhost` — **tests run here only**; they create and delete documents |
 | Live | `https://atom.onebook.app` — CRM at `/crm`. Real customer data. Read-only unless the user says otherwise |
-| Depends on | `crm` (Frappe CRM 1.86). `ob_projects` is optional — linked to, never required |
+| Depends on | `crm` (Frappe CRM 1.86) and `ob_projects` (and through it ERPNext) — both in `required_apps` since My Day |
 
 **Never edit `apps/crm`.** Everything this app needs on CRM's doctypes goes in as
 custom fields, property setters, records (statuses, sources) or `doc_events`
-hooks owned here. CRM is upstream and gets pulled on every `bench update`.
+hooks owned here; CRM's frontend changes go through the anchored edits in
+`crm_ui/build.mjs` (see the override below). CRM is upstream and gets pulled on
+every `bench update`.
 
-**Two apps, one direction.** ob_projects must not learn about CRM. This app may
-link marketing campaigns to ob_projects tasks (through Task's existing
-`context_doctype` / `context_record`) when ob_projects is installed, and must
-degrade quietly when it is not.
+**Two apps, one direction.** ob_projects must not learn about CRM; this app
+depends on ob_projects, never the reverse. My Day reuses ob_projects' blocks,
+block endpoints and timesheet submission. **Installing ob_revops on a site
+therefore installs ob_projects and ERPNext there too** — on atom that is part of
+the go-ahead, alongside the status/source mapping.
 
 ## The model we agreed (2026-10-08)
 
