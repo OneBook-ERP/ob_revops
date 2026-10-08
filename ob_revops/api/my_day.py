@@ -7,11 +7,13 @@ pages always agree about the hours.
 """
 
 import frappe
-from frappe.utils import add_days, cint, getdate
+from frappe import _
+from frappe.utils import add_days, cint, get_datetime, getdate
 
 from ob_projects.api.access import assert_internal
-from ob_projects.api.blocks import blocks_for
+from ob_projects.api.blocks import assert_day_open, blocks_for, create_block
 from ob_projects.api.boards import DONE_STATUSES
+from ob_projects.api.concurrency import retry_on_conflict
 
 CRM_DOCTYPES = ("CRM Lead", "CRM Deal", "CRM Task")
 TASK_CLOSED = ("Done", "Canceled")
@@ -48,6 +50,50 @@ def get_day(date):
 	groups["carried_over"] = carried_over
 
 	return {"date": str(day), "blocks": day_blocks(user, day), "groups": groups}
+
+
+@frappe.whitelist(methods=["POST"])
+def schedule(doctype, name, from_time, to_time):
+	"""Book a card onto the day. Internal tasks go through ob_projects so its own
+	rules (assignment, the task's planned date) still apply."""
+	if doctype == "Task":
+		return create_block(from_time, to_time, task=name)
+	return _book_crm(doctype, name, from_time, to_time)
+
+
+@retry_on_conflict
+def _book_crm(doctype, name, from_time, to_time):
+	assert_internal()
+	user = frappe.session.user
+	if doctype not in CRM_DOCTYPES or not is_mine(doctype, name, user):
+		frappe.throw(_("You can only book your own leads, deals and tasks."), frappe.PermissionError)
+	if get_datetime(to_time) <= get_datetime(from_time):
+		frappe.throw(_("A block has to end after it starts."))
+	assert_day_open(user, getdate(from_time))
+
+	block = frappe.get_doc(
+		doctype="OB Time Entry",
+		user=user,
+		from_time=from_time,
+		to_time=to_time,
+		title=record_title(doctype, name),
+		reference_doctype=doctype,
+		reference_name=name,
+		activity_type=frappe.get_cached_doc("FCRM Settings").get("crm_activity_type") or None,
+	)
+	block.insert()
+	return block.name
+
+
+@frappe.whitelist(methods=["POST"])
+@retry_on_conflict
+def complete_crm_task(name):
+	assert_internal()
+	if not is_mine("CRM Task", name, frappe.session.user):
+		frappe.throw(_("That task is assigned to someone else."), frappe.PermissionError)
+	task = frappe.get_doc("CRM Task", name)
+	task.status = "Done"
+	task.save(ignore_permissions=True)
 
 
 def crm_tasks(user):
