@@ -14,6 +14,7 @@ from frappe.utils import cint
 
 from ob_revops import defaults
 from ob_revops.custom_fields import get_custom_fields
+from ob_revops.foundations import setup as foundations
 
 
 MY_DAY_ACTIVITY_TYPE = "Sales"
@@ -27,6 +28,7 @@ def after_install():
 	ensure_layouts()
 	ensure_activity_type()
 	sync_crm_menu()
+	foundations.run()
 
 
 def after_migrate():
@@ -35,6 +37,7 @@ def after_migrate():
 	ensure_layouts()
 	ensure_activity_type()
 	sync_crm_menu()
+	foundations.run()
 
 
 # An earlier build put My Day in CRM's user menu; it lives in the sidebar now.
