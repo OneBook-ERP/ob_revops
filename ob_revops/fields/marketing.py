@@ -80,7 +80,16 @@ def get_custom_fields():
 			],
 			"icp_rules",
 		),
-		"CRM Lead": _consent("first_touch_landing_page"),
+		"CRM Lead": [
+			*_consent("first_touch_landing_page"),
+			{
+				"fieldname": "enriched_on",
+				"fieldtype": "Datetime",
+				"label": "Enriched From Apollo On",
+				"read_only": 1,
+				"insert_after": "import_batch",
+			},
+		],
 		"CRM Deal": _consent("competitor"),
 		# CRM's Facebook sync knows the form, not our campaign; the form carries it.
 		"Facebook Lead Form": _chain(

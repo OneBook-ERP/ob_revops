@@ -1,0 +1,11 @@
+{
+ "contacts": [
+  {
+   "id": "c-777"
+  }
+ ],
+ "emailer_campaign": {
+  "id": "seq-1",
+  "name": "DK CFOs"
+ }
+}

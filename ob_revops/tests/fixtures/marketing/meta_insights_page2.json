@@ -1,0 +1,23 @@
+{
+ "data": [
+  {
+   "campaign_id": "222",
+   "campaign_name": "Lead Form - Audit",
+   "adset_name": "Manufacturers 25-55",
+   "ad_id": "7002",
+   "ad_name": "Carousel B",
+   "impressions": "3100",
+   "inline_link_clicks": "22",
+   "spend": "7.60",
+   "account_currency": "USD",
+   "date_start": "2026-10-07",
+   "date_stop": "2026-10-07"
+  }
+ ],
+ "paging": {
+  "cursors": {
+   "before": "b",
+   "after": "c"
+  }
+ }
+}

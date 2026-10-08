@@ -1,0 +1,9 @@
+{
+ "partialFailureError": {
+  "code": 3,
+  "message": "The click associated with the given identifier has too old a click date."
+ },
+ "results": [
+  {}
+ ]
+}

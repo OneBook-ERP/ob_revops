@@ -1,0 +1,24 @@
+{
+ "elements": [
+  {
+   "organizationalEntity": "urn:li:organization:7788",
+   "timeRange": {
+    "start": 1791273600000,
+    "end": 1791360000000
+   },
+   "totalShareStatistics": {
+    "uniqueImpressionsCount": 400,
+    "shareCount": 2,
+    "engagement": 0.031,
+    "clickCount": 25,
+    "likeCount": 30,
+    "impressionCount": 950,
+    "commentCount": 3
+   }
+  }
+ ],
+ "paging": {
+  "count": 10,
+  "start": 0
+ }
+}

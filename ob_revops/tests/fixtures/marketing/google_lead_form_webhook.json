@@ -1,0 +1,33 @@
+{
+ "lead_id": "TeSter-123-ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+ "user_column_data": [
+  {
+   "column_name": "Full Name",
+   "string_value": "Prakash Rao",
+   "column_id": "FULL_NAME"
+  },
+  {
+   "column_name": "User Phone",
+   "string_value": "+91 99887 76655",
+   "column_id": "PHONE_NUMBER"
+  },
+  {
+   "column_name": "User Email",
+   "string_value": "prakash@rao-example.in",
+   "column_id": "EMAIL"
+  },
+  {
+   "column_name": "Company Name",
+   "string_value": "Rao Castings",
+   "column_id": "COMPANY_NAME"
+  }
+ ],
+ "api_version": "1.0",
+ "form_id": 40000000,
+ "campaign_id": 111,
+ "google_key": "secret-key",
+ "is_test": false,
+ "gcl_id": "GLF-1",
+ "adgroup_id": 901,
+ "creative_id": 1
+}

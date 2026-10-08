@@ -1,0 +1,84 @@
+{
+ "dimensionHeaders": [
+  {
+   "name": "date"
+  },
+  {
+   "name": "sessionDefaultChannelGroup"
+  }
+ ],
+ "metricHeaders": [
+  {
+   "name": "sessions",
+   "type": "TYPE_INTEGER"
+  },
+  {
+   "name": "totalUsers",
+   "type": "TYPE_INTEGER"
+  },
+  {
+   "name": "engagedSessions",
+   "type": "TYPE_INTEGER"
+  },
+  {
+   "name": "keyEvents",
+   "type": "TYPE_FLOAT"
+  }
+ ],
+ "rows": [
+  {
+   "dimensionValues": [
+    {
+     "value": "20261006"
+    },
+    {
+     "value": "Organic Search"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "120"
+    },
+    {
+     "value": "101"
+    },
+    {
+     "value": "77"
+    },
+    {
+     "value": "3"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261006"
+    },
+    {
+     "value": "Paid Search"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "45"
+    },
+    {
+     "value": "40"
+    },
+    {
+     "value": "20"
+    },
+    {
+     "value": "2"
+    }
+   ]
+  }
+ ],
+ "rowCount": 2,
+ "metadata": {
+  "currencyCode": "INR",
+  "timeZone": "Asia/Kolkata"
+ },
+ "kind": "analyticsData#runReport"
+}

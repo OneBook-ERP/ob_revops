@@ -1,0 +1,38 @@
+{
+ "data": [
+  {
+   "campaign_id": "222",
+   "campaign_name": "Lead Form - Audit",
+   "adset_name": "Manufacturers 25-55",
+   "ad_id": "7001",
+   "ad_name": "Video A",
+   "impressions": "5400",
+   "inline_link_clicks": "61",
+   "spend": "12.40",
+   "account_currency": "USD",
+   "actions": [
+    {
+     "action_type": "link_click",
+     "value": "61"
+    },
+    {
+     "action_type": "lead",
+     "value": "3"
+    },
+    {
+     "action_type": "onsite_conversion.lead_grouped",
+     "value": "3"
+    }
+   ],
+   "date_start": "2026-10-07",
+   "date_stop": "2026-10-07"
+  }
+ ],
+ "paging": {
+  "cursors": {
+   "before": "a",
+   "after": "b"
+  },
+  "next": "https://graph.facebook.com/v23.0/act_998877/insights?after=b&access_token=tok"
+ }
+}

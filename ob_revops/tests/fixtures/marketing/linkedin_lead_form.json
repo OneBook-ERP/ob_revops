@@ -1,0 +1,29 @@
+{
+ "id": 4455,
+ "name": "ERP Audit DK",
+ "state": "PUBLISHED",
+ "content": {
+  "questions": [
+   {
+    "questionId": 1,
+    "predefinedField": "FIRST_NAME",
+    "name": "firstName"
+   },
+   {
+    "questionId": 2,
+    "predefinedField": "LAST_NAME",
+    "name": "lastName"
+   },
+   {
+    "questionId": 3,
+    "predefinedField": "WORK_EMAIL",
+    "name": "email"
+   },
+   {
+    "questionId": 4,
+    "predefinedField": "COMPANY_NAME",
+    "name": "company"
+   }
+  ]
+ }
+}

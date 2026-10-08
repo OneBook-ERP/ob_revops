@@ -1,0 +1,66 @@
+{
+ "elements": [
+  {
+   "id": "e5c2a9e7-1111-2222-3333-abcdefabcdef",
+   "owner": {
+    "sponsoredAccount": "urn:li:sponsoredAccount:508123"
+   },
+   "submittedAt": 1791360000000,
+   "testLead": false,
+   "leadType": "SPONSORED",
+   "versionedLeadGenFormUrn": "urn:li:versionedLeadGenForm:(urn:li:leadGenForm:4455,1)",
+   "leadMetadata": {
+    "sponsoredLeadMetadata": {
+     "campaign": "urn:li:sponsoredCampaign:333"
+    }
+   },
+   "formResponse": {
+    "answers": [
+     {
+      "questionId": 1,
+      "answerDetails": {
+       "textQuestionAnswer": {
+        "answer": "Lars"
+       }
+      }
+     },
+     {
+      "questionId": 2,
+      "answerDetails": {
+       "textQuestionAnswer": {
+        "answer": "Nielsen"
+       }
+      }
+     },
+     {
+      "questionId": 3,
+      "answerDetails": {
+       "textQuestionAnswer": {
+        "answer": "lars.nielsen@dk-example.com"
+       }
+      }
+     },
+     {
+      "questionId": 4,
+      "answerDetails": {
+       "textQuestionAnswer": {
+        "answer": "Nordic Pumps ApS"
+       }
+      }
+     }
+    ],
+    "consentResponses": [
+     {
+      "accepted": true,
+      "consentId": 1
+     }
+    ]
+   }
+  }
+ ],
+ "paging": {
+  "start": 0,
+  "count": 10,
+  "total": 1
+ }
+}

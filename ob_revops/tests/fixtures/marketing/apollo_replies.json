@@ -1,0 +1,19 @@
+{
+ "emailer_messages": [
+  {
+   "id": "msg-1",
+   "to_email": "Mette.Holm@dk-example.com",
+   "to_name": "Mette Holm",
+   "emailer_campaign_id": "seq-1",
+   "campaign_name": "DK CFOs",
+   "status": "completed",
+   "replied": true
+  }
+ ],
+ "pagination": {
+  "page": 1,
+  "per_page": 100,
+  "total_entries": 1,
+  "total_pages": 1
+ }
+}

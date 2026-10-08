@@ -1,0 +1,60 @@
+[
+ {
+  "results": [
+   {
+    "customer": {
+     "resourceName": "customers/1234567890",
+     "currencyCode": "INR"
+    },
+    "campaign": {
+     "resourceName": "customers/1234567890/campaigns/111",
+     "advertisingChannelType": "SEARCH",
+     "name": "Search - ERPNext India",
+     "id": "111"
+    },
+    "adGroup": {
+     "resourceName": "customers/1234567890/adGroups/901",
+     "id": "901",
+     "name": "Manufacturing ERP"
+    },
+    "metrics": {
+     "clicks": "48",
+     "conversions": 2.0,
+     "costMicros": "3612500000",
+     "impressions": "1250"
+    },
+    "segments": {
+     "date": "2026-10-06"
+    }
+   },
+   {
+    "customer": {
+     "resourceName": "customers/1234567890",
+     "currencyCode": "INR"
+    },
+    "campaign": {
+     "resourceName": "customers/1234567890/campaigns/112",
+     "advertisingChannelType": "VIDEO",
+     "name": "YouTube - Demo",
+     "id": "112"
+    },
+    "adGroup": {
+     "resourceName": "customers/1234567890/adGroups/902",
+     "id": "902",
+     "name": "In-stream"
+    },
+    "metrics": {
+     "clicks": "5",
+     "conversions": 0.0,
+     "costMicros": "800000000",
+     "impressions": "9100"
+    },
+    "segments": {
+     "date": "2026-10-06"
+    }
+   }
+  ],
+  "fieldMask": "segments.date,customer.currencyCode,campaign.id,campaign.name,campaign.advertisingChannelType,adGroup.id,adGroup.name,metrics.impressions,metrics.clicks,metrics.costMicros,metrics.conversions",
+  "requestId": "abc123"
+ }
+]

@@ -1,0 +1,10 @@
+{
+ "results": [
+  {
+   "gclid": "G-CONV",
+   "conversionAction": "customers/1234567890/conversionActions/555",
+   "conversionDateTime": "2026-10-07 10:00:00+05:30"
+  }
+ ],
+ "jobId": "999"
+}

@@ -1,0 +1,30 @@
+{
+ "elements": [
+  {
+   "pivotValues": [
+    "urn:li:sponsoredCampaign:333"
+   ],
+   "dateRange": {
+    "start": {
+     "year": 2026,
+     "month": 10,
+     "day": 7
+    },
+    "end": {
+     "year": 2026,
+     "month": 10,
+     "day": 7
+    }
+   },
+   "impressions": 1200,
+   "clicks": 9,
+   "costInLocalCurrency": "85.2",
+   "oneClickLeads": 1
+  }
+ ],
+ "paging": {
+  "start": 0,
+  "count": 10,
+  "links": []
+ }
+}

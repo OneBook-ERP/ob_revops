@@ -1,0 +1,19 @@
+{
+ "elements": [
+  {
+   "organizationalEntity": "urn:li:organization:7788",
+   "timeRange": {
+    "start": 1791273600000,
+    "end": 1791360000000
+   },
+   "followerGains": {
+    "organicFollowerGain": 7,
+    "paidFollowerGain": 1
+   }
+  }
+ ],
+ "paging": {
+  "count": 10,
+  "start": 0
+ }
+}
