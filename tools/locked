@@ -1,0 +1,5 @@
+#!/bin/bash
+# Run a command while holding the bench-wide lock. Several agents share one bench,
+# one test site and ~8 GB of RAM: migrations, test runs, CRM builds and git commits
+# must not overlap. Usage: tools/locked <command...>
+exec flock /tmp/ob_revops_bench.lock "$@"

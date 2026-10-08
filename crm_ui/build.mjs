@@ -10,7 +10,7 @@
 // text the build stops with the edit's name, instead of shipping a CRM that
 // quietly lost our page or lost CRM's own change.
 
-import { cpSync, existsSync, readFileSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
@@ -25,25 +25,53 @@ const outDir = path.join(app, 'ob_revops/public/crm')
 const htmlTarget = path.join(app, 'ob_revops/www/crm.html')
 const BASE = '/assets/ob_revops/crm/'
 
-const EDITS = [
+// Pages added to CRM's sidebar, one JSON file each in crm_ui/pages/ so
+// several pieces of work can add pages without touching this script:
+// { "label", "icon" (lucide name), "route" (route name), "path", "component"
+//   (relative to src/revops), "order" (position after Dashboard) }
+const pages = readdirSync(path.join(here, 'pages'))
+	.filter((file) => file.endsWith('.json'))
+	.map((file) => JSON.parse(readFileSync(path.join(here, 'pages', file), 'utf8')))
+	.sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label))
+
+const iconName = (page) => `RevopsIcon${page.route.replace(/[^A-Za-z0-9]/g, '')}`
+
+const PAGE_EDITS = [
 	{
-		name: 'sidebar: My Day after Dashboard',
-		file: 'src/utils/navigation.js',
-		find: `    route: 'Dashboard',\n    desktopOnly: true,\n  },\n`,
-		replace: `    route: 'Dashboard',\n    desktopOnly: true,\n  },\n  { label: 'My Day', icon: LucideCalendarClock, route: 'My Day', desktopOnly: true },\n`,
-	},
-	{
-		name: 'sidebar: My Day icon',
+		name: 'sidebar: page icons',
 		file: 'src/utils/navigation.js',
 		find: `import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'\n`,
-		replace: `import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'\nimport LucideCalendarClock from '~icons/lucide/calendar-clock'\n`,
+		replace:
+			`import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'\n` +
+			pages.map((page) => `import ${iconName(page)} from '~icons/lucide/${page.icon}'\n`).join(''),
 	},
 	{
-		name: 'router: /my-day',
+		name: 'sidebar: pages after Dashboard',
+		file: 'src/utils/navigation.js',
+		find: `    route: 'Dashboard',\n    desktopOnly: true,\n  },\n`,
+		replace:
+			`    route: 'Dashboard',\n    desktopOnly: true,\n  },\n` +
+			pages
+				.map((page) => `  { label: '${page.label}', icon: ${iconName(page)}, route: '${page.route}', desktopOnly: true },\n`)
+				.join(''),
+	},
+	{
+		name: 'router: pages',
 		file: 'src/router.js',
 		find: `    component: () => import('@/pages/Dashboard.vue'),\n  },\n`,
-		replace: `    component: () => import('@/pages/Dashboard.vue'),\n  },\n  {\n    path: '/my-day',\n    name: 'My Day',\n    component: () => import('@/revops/pages/MyDay.vue'),\n  },\n`,
+		replace:
+			`    component: () => import('@/pages/Dashboard.vue'),\n  },\n` +
+			pages
+				.map(
+					(page) =>
+						`  {\n    path: '${page.path}',\n    name: '${page.route}',\n    component: () => import('@/revops/${page.component}'),\n  },\n`,
+				)
+				.join(''),
 	},
+]
+
+const EDITS = [
+	...PAGE_EDITS,
 	{
 		name: 'vite: build into ob_revops',
 		file: 'vite.config.js',

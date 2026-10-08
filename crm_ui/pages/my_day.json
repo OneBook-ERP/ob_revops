@@ -1,0 +1,8 @@
+{
+  "label": "My Day",
+  "icon": "calendar-clock",
+  "route": "My Day",
+  "path": "/my-day",
+  "component": "pages/MyDay.vue",
+  "order": 10
+}

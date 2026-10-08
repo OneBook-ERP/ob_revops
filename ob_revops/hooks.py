@@ -274,13 +274,8 @@ after_migrate = "ob_revops.setup.after_migrate"
 # ignore_translatable_strings_from = []
 
 
-doc_events = {
-	"CRM Lead": {
-		"before_validate": "ob_revops.rules.lead_before_validate",
-		"validate": "ob_revops.rules.lead_validate",
-	},
-	"CRM Deal": {
-		"before_validate": "ob_revops.rules.deal_before_validate",
-		"validate": "ob_revops.rules.deal_validate",
-	},
-}
+# Each area of the app declares its hooks in ob_revops/hook_parts/<area>.py.
+from ob_revops.hook_parts import merged as _merged_hooks  # noqa: E402
+
+doc_events = _merged_hooks("doc_events")
+scheduler_events = _merged_hooks("scheduler_events")

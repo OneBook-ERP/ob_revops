@@ -56,6 +56,15 @@ def _chain(fields, insert_after):
 	return fields
 
 def get_custom_fields():
+	from ob_revops.fields import collect
+
+	fields = _core_fields()
+	for doctype, extra in collect().items():
+		fields.setdefault(doctype, []).extend(extra)
+	return fields
+
+
+def _core_fields():
 	return {
 		"CRM Lead": [
 			*_attribution("lost_notes"),
