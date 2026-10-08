@@ -136,3 +136,8 @@ class TestMoneyVisibility(FoundationsCase):
 					if isinstance(field, dict) and field.get("fieldname") == fieldname:
 						return field
 		self.fail(f"{fieldname} is not on the CRM Deal side panel")
+
+
+class TestMyDayIndex(FoundationsCase):
+	def test_time_entries_are_indexed_by_user(self):
+		self.assertTrue(frappe.db.get_column_index("tabOB Time Entry", "user"))

@@ -20,6 +20,8 @@ TASK_CLOSED = ("Done", "Canceled")
 # How long a card books when dropped, by group. Internal tasks use their size.
 MINUTES = {"crm_tasks": 30, "follow_ups": 30, "new_leads": 30, "closing_soon": 60, "internal_tasks": 60}
 GROUP_LIMIT = 50
+LEAD_TITLE_FIELDS = ["name", "lead_name", "organization", "email", "mobile_no"]
+DEAL_TITLE_FIELDS = ["name", "organization", "organization_name", "lead_name"]
 
 
 @frappe.whitelist()
@@ -30,23 +32,23 @@ def get_day(date):
 	settings = frappe.get_cached_doc("FCRM Settings")
 	window = cint(settings.get("closing_window_days")) or 14
 
+	# Cards booked from this day on are left out in SQL, so each group's limit
+	# counts only cards still waiting for a time.
+	booked = _booked_from(user, day)
 	groups = {
-		"crm_tasks": crm_tasks(user),
-		"follow_ups": follow_ups(user, day),
-		"new_leads": new_leads(user),
-		"closing_soon": closing_soon(user, day, window),
-		"internal_tasks": internal_tasks(user),
+		"crm_tasks": crm_tasks(user, booked),
+		"follow_ups": follow_ups(user, day, booked),
+		"new_leads": new_leads(user, booked),
+		"closing_soon": closing_soon(user, day, window, booked),
+		"internal_tasks": internal_tasks(user, booked),
 	}
-	from_day, before_day = _bookings(user, day)
+	before_day = _booked_before(user, day, [item for items in groups.values() for item in items])
 	carried_over = []
 	for key, items in groups.items():
 		waiting = []
 		for item in items:
-			ref = (item["doctype"], item["name"])
-			if ref in from_day:
-				continue
 			# Booked before, never since, still open: it needs a place again.
-			(carried_over if ref in before_day else waiting).append(item)
+			(carried_over if (item["doctype"], item["name"]) in before_day else waiting).append(item)
 		groups[key] = waiting
 	groups["carried_over"] = carried_over
 
@@ -60,11 +62,15 @@ def get_day(date):
 
 @frappe.whitelist(methods=["POST"])
 def schedule(doctype, name, from_time, to_time):
-	"""Book a card onto the day. Internal tasks go through ob_projects so its own
-	rules (assignment, the task's planned date) still apply."""
+	"""Book a card onto the day and return the block as `get_day` shows it. Internal
+	tasks go through ob_projects so its own rules (assignment, the task's planned
+	date) still apply."""
 	if doctype == "Task":
-		return create_block(from_time, to_time, task=name)
-	return _book_crm(doctype, name, from_time, to_time)
+		block_name = create_block(from_time, to_time, task=name)["name"]
+	else:
+		block_name = _book_crm(doctype, name, from_time, to_time)
+	block = frappe.db.get_value("OB Time Entry", block_name, ["user", "entry_date"], as_dict=True)
+	return next(row for row in day_blocks(block.user, block.entry_date) if row.name == block_name)
 
 
 @retry_on_conflict
@@ -102,8 +108,8 @@ def complete_crm_task(name):
 	task.save(ignore_permissions=True)
 
 
-def crm_tasks(user):
-	open_mine = {"assigned_to": user, "status": ["not in", TASK_CLOSED]}
+def crm_tasks(user, booked=frozenset()):
+	open_mine = _unbooked({"assigned_to": user, "status": ["not in", TASK_CLOSED]}, booked, "CRM Task")
 	fields = ["name", "title", "due_date", "reference_doctype", "reference_docname"]
 	# Soonest due first, in SQL, so the limit never drops the overdue ones;
 	# undated tasks fill whatever room is left.
@@ -122,13 +128,14 @@ def crm_tasks(user):
 			order_by="creation desc",
 			limit=GROUP_LIMIT - len(rows),
 		)
+	titles = _titles((row.reference_doctype, row.reference_docname) for row in rows if row.reference_docname)
 	return [
 		_item(
 			"crm_tasks",
 			"CRM Task",
 			row.name,
 			row.title,
-			record_title(row.reference_doctype, row.reference_docname) if row.reference_docname else "No lead or deal",
+			titles.get((row.reference_doctype, row.reference_docname)) or row.reference_docname or "No lead or deal",
 			row.due_date,
 			_route(row.reference_doctype, row.reference_docname) if row.reference_docname else "/crm/tasks/view/list",
 		)
@@ -136,68 +143,88 @@ def crm_tasks(user):
 	]
 
 
-def follow_ups(user, day):
+def follow_ups(user, day, booked=frozenset()):
 	leads = frappe.get_all(
 		"CRM Lead",
-		filters={"lead_owner": user, "status": ["in", _statuses("CRM Lead Status", "On Hold")], "revisit_on": ["<=", day]},
-		fields=["name", "status", "revisit_on"],
+		filters=_unbooked(
+			{"lead_owner": user, "status": ["in", _statuses("CRM Lead Status", "On Hold")], "revisit_on": ["<=", day]},
+			booked,
+			"CRM Lead",
+		),
+		fields=["status", "revisit_on", *LEAD_TITLE_FIELDS],
 		order_by="revisit_on asc",
 		limit=GROUP_LIMIT,
 	)
 	deals = frappe.get_all(
 		"CRM Deal",
-		filters={"deal_owner": user, "status": ["in", _statuses("CRM Deal Status", "On Hold")], "follow_up_on": ["<=", day]},
-		fields=["name", "status", "follow_up_on"],
+		filters=_unbooked(
+			{"deal_owner": user, "status": ["in", _statuses("CRM Deal Status", "On Hold")], "follow_up_on": ["<=", day]},
+			booked,
+			"CRM Deal",
+		),
+		fields=["status", "follow_up_on", *DEAL_TITLE_FIELDS],
 		order_by="follow_up_on asc",
 		limit=GROUP_LIMIT,
 	)
 	return [
-		_item("follow_ups", "CRM Lead", row.name, record_title("CRM Lead", row.name), f"Revisit · {row.status}", row.revisit_on)
+		_item("follow_ups", "CRM Lead", row.name, _lead_title(row), f"Revisit · {row.status}", row.revisit_on)
 		for row in leads
 	] + [
-		_item("follow_ups", "CRM Deal", row.name, record_title("CRM Deal", row.name), f"Follow up · {row.status}", row.follow_up_on)
+		_item("follow_ups", "CRM Deal", row.name, _deal_title(row), f"Follow up · {row.status}", row.follow_up_on)
 		for row in deals
 	]
 
 
-def new_leads(user):
+def new_leads(user, booked=frozenset()):
 	rows = frappe.get_all(
 		"CRM Lead",
-		filters={"lead_owner": user, "converted": 0, "status": ["in", _statuses("CRM Lead Status", "Open")]},
-		fields=["name", "status", "source"],
+		filters=_unbooked(
+			{"lead_owner": user, "converted": 0, "status": ["in", _statuses("CRM Lead Status", "Open")]},
+			booked,
+			"CRM Lead",
+		),
+		fields=["status", "source", *LEAD_TITLE_FIELDS],
 		order_by="creation desc",
 		limit=GROUP_LIMIT,
 	)
 	return [
-		_item("new_leads", "CRM Lead", row.name, record_title("CRM Lead", row.name), f"{row.status} · {row.source or 'No source'}", None)
+		_item("new_leads", "CRM Lead", row.name, _lead_title(row), f"{row.status} · {row.source or 'No source'}", None)
 		for row in rows
 	]
 
 
-def closing_soon(user, day, window):
+def closing_soon(user, day, window, booked=frozenset()):
 	rows = frappe.get_all(
 		"CRM Deal",
-		filters={
-			"deal_owner": user,
-			"status": ["in", _statuses("CRM Deal Status", "Open") + _statuses("CRM Deal Status", "Ongoing")],
-			"expected_closure_date": ["<=", add_days(day, window)],
-		},
-		fields=["name", "status", "expected_closure_date"],
+		filters=_unbooked(
+			{
+				"deal_owner": user,
+				"status": ["in", _statuses("CRM Deal Status", "Open") + _statuses("CRM Deal Status", "Ongoing")],
+				"expected_closure_date": ["<=", add_days(day, window)],
+			},
+			booked,
+			"CRM Deal",
+		),
+		fields=["status", "expected_closure_date", *DEAL_TITLE_FIELDS],
 		order_by="expected_closure_date asc",
 		limit=GROUP_LIMIT,
 	)
 	return [
-		_item("closing_soon", "CRM Deal", row.name, record_title("CRM Deal", row.name), row.status, row.expected_closure_date)
+		_item("closing_soon", "CRM Deal", row.name, _deal_title(row), row.status, row.expected_closure_date)
 		for row in rows
 	]
 
 
-def internal_tasks(user):
-	assigned = frappe.get_all(
-		"ToDo",
-		filters={"reference_type": "Task", "allocated_to": user, "status": "Open"},
-		pluck="reference_name",
-	)
+def internal_tasks(user, booked=frozenset()):
+	assigned = [
+		name
+		for name in frappe.get_all(
+			"ToDo",
+			filters={"reference_type": "Task", "allocated_to": user, "status": "Open"},
+			pluck="reference_name",
+		)
+		if ("Task", name) not in booked
+	]
 	internal_projects = frappe.get_all("Project", filters={"engagement": "Internal"}, pluck="name")
 	if not assigned or not internal_projects:
 		return []
@@ -261,33 +288,73 @@ def is_mine(doctype, name, user):
 
 def record_title(doctype, name):
 	"""A name a person recognises, falling back as far as the record allows."""
-	if doctype == "CRM Lead":
-		lead = frappe.db.get_value("CRM Lead", name, ["lead_name", "organization"], as_dict=True) or {}
-		parts = [part for part in (lead.get("lead_name"), lead.get("organization")) if part]
-		return " · ".join(parts) or name
-	if doctype == "CRM Deal":
-		deal = frappe.db.get_value(
-			"CRM Deal", name, ["organization", "organization_name", "lead_name"], as_dict=True
-		) or {}
-		return deal.get("organization") or deal.get("organization_name") or deal.get("lead_name") or name
 	if doctype == "CRM Task":
 		return frappe.db.get_value("CRM Task", name, "title") or name
-	return name
+	return _titles([(doctype, name)]).get((doctype, name)) or name
 
 
-def _bookings(user, day):
-	"""Which records this person has booked from the day on, and which only before it."""
+def _titles(refs):
+	"""Titles for many leads and deals at once: one query per doctype, not per card."""
+	names = {}
+	for doctype, name in refs:
+		names.setdefault(doctype, set()).add(name)
+	titles = {}
+	for doctype, fields, title in (
+		("CRM Lead", LEAD_TITLE_FIELDS, _lead_title),
+		("CRM Deal", DEAL_TITLE_FIELDS, _deal_title),
+	):
+		if names.get(doctype):
+			for row in frappe.get_all(doctype, filters={"name": ["in", list(names[doctype])]}, fields=fields):
+				titles[(doctype, row.name)] = title(row)
+	return titles
+
+
+def _lead_title(row):
+	# Imports leave some leads with neither a name nor a company; a person still
+	# recognises an email or a number sooner than an ID.
+	parts = [part for part in (row.lead_name, row.organization) if part]
+	return " · ".join(parts) or row.email or row.mobile_no or row.name
+
+
+def _deal_title(row):
+	return row.organization or row.organization_name or row.lead_name or row.name
+
+
+def _booked_from(user, day):
+	"""What this person has booked on the day or later."""
 	rows = frappe.get_all(
 		"OB Time Entry",
-		filters={"user": user},
+		filters={"user": user, "entry_date": [">=", day]},
 		or_filters=[["reference_name", "is", "set"], ["task", "is", "set"]],
-		fields=["reference_doctype", "reference_name", "task", "entry_date"],
+		fields=["reference_doctype", "reference_name", "task"],
 	)
-	from_day, before_day = set(), set()
-	for row in rows:
-		ref = (row.reference_doctype, row.reference_name) if row.reference_name else ("Task", row.task)
-		(from_day if getdate(row.entry_date) >= day else before_day).add(ref)
-	return from_day, before_day
+	return {_booked_ref(row) for row in rows}
+
+
+def _booked_before(user, day, items):
+	"""Which of these cards were booked before the day. Only their entries are read."""
+	refs = {(item["doctype"], item["name"]) for item in items}
+	tasks = [name for doctype, name in refs if doctype == "Task"]
+	records = [name for doctype, name in refs if doctype != "Task"]
+	or_filters = ([["reference_name", "in", records]] if records else []) + ([["task", "in", tasks]] if tasks else [])
+	if not or_filters:
+		return set()
+	rows = frappe.get_all(
+		"OB Time Entry",
+		filters={"user": user, "entry_date": ["<", day]},
+		or_filters=or_filters,
+		fields=["reference_doctype", "reference_name", "task"],
+	)
+	return {_booked_ref(row) for row in rows} & refs
+
+
+def _booked_ref(row):
+	return (row.reference_doctype, row.reference_name) if row.reference_name else ("Task", row.task)
+
+
+def _unbooked(filters, booked, doctype):
+	names = [name for ref_doctype, name in booked if ref_doctype == doctype]
+	return {**filters, "name": ["not in", names]} if names else filters
 
 
 def _statuses(doctype, status_type):

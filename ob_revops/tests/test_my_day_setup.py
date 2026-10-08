@@ -1,6 +1,9 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from ob_revops import setup
 from ob_revops.setup import ensure_activity_type
 
 
@@ -23,3 +26,15 @@ class TestMyDaySetup(IntegrationTestCase):
 		# An earlier build put My Day in CRM's user menu; the sidebar replaced it.
 		routes = [row.route for row in frappe.get_single("FCRM Settings").dropdown_items]
 		self.assertNotIn("/revops/my-day", routes)
+
+	def test_migrate_drops_the_retired_menu_item_without_resyncing_crms_menu(self):
+		settings = frappe.get_single("FCRM Settings")
+		settings.append("dropdown_items", {"name1": "ob_revops_my_day", "label": "My Day", "route": "/revops/my-day"})
+		settings.save(ignore_permissions=True)
+		# The menu hook is gone; CRM syncs its own menu in its own after_migrate.
+		with patch(
+			"crm.fcrm.doctype.fcrm_settings.fcrm_settings.sync_table",
+			side_effect=AssertionError("CRM's menu sync was called"),
+		):
+			setup.drop_retired_menu_items()
+		self.assertFalse(frappe.db.exists("CRM Dropdown Item", {"name1": "ob_revops_my_day"}))

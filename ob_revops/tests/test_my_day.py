@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.desk.form import assign_to
 from frappe.tests import IntegrationTestCase
@@ -5,6 +7,7 @@ from frappe.utils import add_days, today
 
 from ob_projects.api.timesheets import get_day as timesheet_day, submit_day
 
+from ob_revops.api import my_day
 from ob_revops.api.my_day import complete_crm_task, get_day, schedule
 
 
@@ -175,6 +178,48 @@ class TestGroups(MyDayCase):
 		item = next(i for i in self.day()["groups"]["closing_soon"] if i["name"] == deal.name)
 		self.assertEqual(item["title"], "Pandian Foundry")
 
+	def test_a_lead_with_no_name_or_organization_reads_as_its_email_then_mobile(self):
+		by_email = self.lead(email=f"kaveri-{self.suffix}@example.com")
+		by_mobile = self.lead(mobile_no="9876543210")
+		for lead in (by_email, by_mobile):
+			frappe.db.set_value("CRM Lead", lead.name, {"lead_name": None, "organization": None})
+		titles = {i["name"]: i["title"] for i in self.day()["groups"]["new_leads"]}
+		self.assertEqual(titles[by_email.name], f"kaveri-{self.suffix}@example.com")
+		self.assertEqual(titles[by_mobile.name], "9876543210")
+
+	def test_a_stalled_deal_due_on_the_viewed_day_is_listed(self):
+		deal = self.deal()
+		deal.status = "Stalled"
+		deal.follow_up_on = add_days(today(), 2)
+		deal.save(ignore_permissions=True)
+		self.assertIn(deal.name, self.names("follow_ups", date=add_days(today(), 2)))
+		self.assertNotIn(deal.name, self.names("follow_ups", date=add_days(today(), 1)))
+
+	def test_the_group_limit_counts_only_cards_still_waiting(self):
+		waiting = [self.lead() for _ in range(3)]
+		for booked in (self.lead(), self.lead()):
+			self.book("CRM Lead", booked.name, today())
+		with patch.object(my_day, "GROUP_LIMIT", 3):
+			self.assertEqual(sorted(self.names("new_leads")), sorted(lead.name for lead in waiting))
+
+	def test_loading_the_day_costs_the_same_queries_for_two_cards_or_six(self):
+		def task_on(lead):
+			frappe.get_doc(
+				{"doctype": "CRM Task", "title": "Call", "assigned_to": self.user, "status": "Todo",
+				 "reference_doctype": "CRM Lead", "reference_docname": lead.name}
+			).insert(ignore_permissions=True)
+
+		task_on(self.lead())
+		self.day()
+		with patch.object(frappe.db, "sql", wraps=frappe.db.sql) as sql:
+			self.day()
+			few = sql.call_count
+		for _ in range(2):
+			task_on(self.lead())
+		with patch.object(frappe.db, "sql", wraps=frappe.db.sql) as sql:
+			self.day()
+			self.assertEqual(sql.call_count, few)
+
 	def test_the_day_says_which_activity_crm_time_is_logged_as(self):
 		self.assertEqual(self.day()["settings"]["crm_activity_type"], "Sales")
 
@@ -214,8 +259,8 @@ class TestSchedule(MyDayCase):
 
 	def test_booking_a_lead_makes_a_linked_sales_block(self):
 		lead = self.lead()
-		name = self.as_me(schedule, "CRM Lead", lead.name, f"{today()} 09:00:00", f"{today()} 09:30:00")
-		block = frappe.get_doc("OB Time Entry", name)
+		booked = self.as_me(schedule, "CRM Lead", lead.name, f"{today()} 09:00:00", f"{today()} 09:30:00")
+		block = frappe.get_doc("OB Time Entry", booked["name"])
 		self.assertEqual((block.reference_doctype, block.reference_name), ("CRM Lead", lead.name))
 		self.assertEqual(block.activity_type, "Sales")
 		self.assertEqual(block.user, self.user)
@@ -248,6 +293,27 @@ class TestSchedule(MyDayCase):
 		assign_to.add({"assign_to": [self.user], "doctype": "Task", "name": task.name})
 		self.as_me(schedule, "Task", task.name, f"{today()} 14:00:00", f"{today()} 15:00:00")
 		self.assertEqual(str(frappe.db.get_value("Task", task.name, "planned_date")), today())
+
+	def test_booking_a_lead_returns_the_block_as_the_day_shows_it(self):
+		lead = self.lead()
+		booked = self.as_me(schedule, "CRM Lead", lead.name, f"{today()} 09:00:00", f"{today()} 09:30:00")
+		shown = next(b for b in self.day()["blocks"] if b["name"] == booked["name"])
+		self.assertEqual(dict(booked), dict(shown))
+
+	def test_booking_an_internal_task_returns_the_same_shape(self):
+		project = frappe.get_doc(
+			doctype="Project", project_name=f"Marketing {self.suffix}", engagement="Internal"
+		).insert(ignore_permissions=True)
+		task = frappe.get_doc(doctype="Task", subject="Write blog", project=project.name).insert(ignore_permissions=True)
+		assign_to.add({"assign_to": [self.user], "doctype": "Task", "name": task.name})
+		booked = self.as_me(schedule, "Task", task.name, f"{today()} 14:00:00", f"{today()} 15:00:00")
+		self.assertEqual(booked["task"], task.name)
+		self.assertEqual(booked["route"], f"/ob-projects/?task={task.name}")
+
+	def test_booking_a_doctype_my_day_does_not_handle_is_refused(self):
+		with self.assertRaises(frappe.PermissionError):
+			self.as_me(schedule, "User", self.user, f"{today()} 09:00:00", f"{today()} 09:30:00")
+		self.assertFalse(frappe.db.exists("OB Time Entry", {"reference_name": self.user}))
 
 	def test_ticking_a_crm_task_marks_it_done(self):
 		task = frappe.get_doc(

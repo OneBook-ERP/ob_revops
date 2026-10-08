@@ -14,7 +14,6 @@ from frappe.utils import cint
 
 from ob_revops import defaults
 from ob_revops.custom_fields import get_custom_fields
-from ob_revops.foundations import setup as foundations
 
 
 MY_DAY_ACTIVITY_TYPE = "Sales"
@@ -27,8 +26,7 @@ def after_install():
 	seed_settings()
 	ensure_layouts()
 	ensure_activity_type()
-	sync_crm_menu()
-	foundations.run()
+	drop_retired_menu_items()
 
 
 def after_migrate():
@@ -36,8 +34,7 @@ def after_migrate():
 	ensure_records()
 	ensure_layouts()
 	ensure_activity_type()
-	sync_crm_menu()
-	foundations.run()
+	drop_retired_menu_items()
 
 
 # An earlier build put My Day in CRM's user menu; it lives in the sidebar now.
@@ -53,13 +50,8 @@ def ensure_activity_type():
 	return MY_DAY_ACTIVITY_TYPE
 
 
-def sync_crm_menu():
-	# CRM only syncs its menu in its own after_migrate; a fresh install of this app
-	# would otherwise wait for the next migrate to show "My Day".
-	from crm.fcrm.doctype.fcrm_settings.fcrm_settings import sync_table
-
-	sync_table("dropdown_items", "standard_dropdown_items")
-	# CRM's sync only drops standard items, and the retired one was not standard.
+def drop_retired_menu_items():
+	# CRM's own menu sync only drops standard items, and the retired one was not standard.
 	frappe.db.delete("CRM Dropdown Item", {"parenttype": "FCRM Settings", "name1": ["in", RETIRED_MENU_ITEMS]})
 
 
