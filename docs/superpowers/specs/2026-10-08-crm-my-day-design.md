@@ -1,6 +1,6 @@
 # CRM My Day — design
 
-Date: 2026-10-08 · Status: approved in conversation, awaiting spec review
+Date: 2026-10-08 · Status: approved; plan in docs/superpowers/plans/2026-10-08-crm-my-day.md
 
 ## Intent
 
@@ -117,10 +117,13 @@ Reused unchanged from ob_projects, called by the frontend directly:
 `blocks.move_block`, `blocks.split_block`, `blocks.delete_block`,
 `blocks.describe_block`, `timesheets.get_day`, `timesheets.submit_day`.
 
-Access: the page and `get_day` need a Sales User / Sales Manager role and an
-internal user (ob_projects' `assert_internal`: Employee record or System
-Manager). Without an Employee record the page still plans; Submit day is
-disabled with the reason, as in ob_projects.
+Access: every endpoint runs ob_projects' `assert_internal` (Employee record or
+System Manager), and writing blocks needs the `Projects User` role
+(`OB Time Entry` grants create to Projects User, own rows only). So a
+salesperson using My Day needs an Employee record and the Projects User role on
+top of Sales User. Without them the page shows the server's message instead of
+the day. Submit day additionally needs the Employee record (ob_projects'
+`submit_day`).
 
 ## Frontend
 
@@ -134,13 +137,17 @@ Ported from ob_projects rather than imported (separate build): the timeline
 geometry, lane layout, drag/drop and the block resize composable. Kept small and
 in their own files (`composables/useTimeline.js`, `useBlockResize.js`).
 
-CRM's user menu gets a "My Day" item (route `/revops/my-day`) appended to FCRM
-Settings → `dropdown_items` by `setup.ensure_menu_item`, once.
+CRM's user menu gets a "My Day" item (route `/revops/my-day`) through CRM's own
+`standard_dropdown_items` hook, which CRM syncs into FCRM Settings →
+`dropdown_items` on every migrate. The item is declared non-standard
+(`is_standard: 0`) so CRM's menu opens its route instead of looking for a
+built-in handler.
 
 ## Errors
 
 - Submitted day: column and timeline read-only, banner names the timesheet.
-- No Employee: Submit day disabled with "You need an Employee record…".
+- No Employee record or no Projects User role: the page shows the server's
+  "Only team members can do this." / permission message instead of the day.
 - Write conflicts (MariaDB 1020): ob_projects' retry on the server; the
   frontend serialises writes per block.
 - A record that stops being mine or is deleted while booked: the block stays
