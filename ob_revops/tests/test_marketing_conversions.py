@@ -1,0 +1,135 @@
+import hashlib
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from ob_revops.marketing import conversions
+from ob_revops.tests.marketing_fakes import FakePlatform, integration
+
+GOOGLE = {"client_id": "c", "client_secret": "s", "refresh_token": "r", "developer_token": "d", "account_id": "1234567890"}
+
+
+def sha(text):
+	return hashlib.sha256(text.encode()).hexdigest()
+
+
+def unique():
+	return frappe.generate_hash(length=6)
+
+
+class ConversionCase(IntegrationTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		frappe.db.delete("RevOps Conversion Event")
+		for platform in ("Google Ads", "Meta Ads", "LinkedIn Ads"):
+			if frappe.db.exists("RevOps Integration", platform):
+				frappe.delete_doc("RevOps Integration", platform, force=True)
+
+	def lead(self, **values):
+		return frappe.get_doc(
+			{
+				"doctype": "CRM Lead",
+				"first_name": "Conv",
+				"email": f"Conv-{unique()}@Example.com",
+				"mobile_no": "98765 43210",
+				"source": "Google Ads",
+				"offer": "Demo Request",
+				"icp_fit": "A - Ideal",
+				**values,
+			}
+		).insert()
+
+	def qualify(self, lead):
+		lead.status = "Qualified"
+		lead.save()
+
+
+class TestGoogleOfflineConversions(ConversionCase):
+	def test_qualifying_a_consenting_lead_uploads_its_gclid_and_hashed_email(self):
+		integration("Google Ads", conversion_actions="Qualified = 555\nWon = customers/1234567890/conversionActions/556", **GOOGLE)
+		lead = self.lead(gclid="G-CONV", marketing_consent=1)
+		fake = FakePlatform([("POST", "oauth2", "google_token.json"), ("POST", ":uploadClickConversions", "google_upload_click_conversions.json")])
+		with fake.patch():
+			self.qualify(lead)
+		body = fake.called(":uploadClickConversions")[0]["json"]["conversions"][0]
+		self.assertEqual(body["gclid"], "G-CONV")
+		self.assertEqual(body["conversionAction"], "customers/1234567890/conversionActions/555")
+		self.assertIn({"hashedEmail": sha(lead.email.strip().lower())}, body["userIdentifiers"])
+		self.assertIn({"hashedPhoneNumber": sha("+919876543210")}, body["userIdentifiers"])
+		event = frappe.get_all("RevOps Conversion Event", filters={"reference_name": lead.name}, fields=["status", "event", "platform"])
+		self.assertEqual([(e.status, e.event, e.platform) for e in event], [("Sent", "Qualified", "Google Ads")])
+
+	def test_without_consent_nothing_is_sent_or_queued(self):
+		integration("Google Ads", conversion_actions="Qualified=555", **GOOGLE)
+		lead = self.lead(gclid="G-NO", marketing_consent=0)
+		fake = FakePlatform([])
+		with fake.patch():
+			self.qualify(lead)
+		self.assertEqual(fake.calls, [])
+		self.assertFalse(frappe.db.exists("RevOps Conversion Event", {"reference_name": lead.name}))
+
+	def test_an_event_with_no_mapped_conversion_action_is_not_sent(self):
+		integration("Google Ads", conversion_actions="Won=556", **GOOGLE)
+		lead = self.lead(gclid="G-X", marketing_consent=1)
+		with FakePlatform([]).patch():
+			self.qualify(lead)
+		self.assertFalse(frappe.db.exists("RevOps Conversion Event", {"reference_name": lead.name}))
+
+	def test_a_rejected_upload_is_marked_failed_with_googles_reason(self):
+		integration("Google Ads", conversion_actions="Qualified=555", **GOOGLE)
+		lead = self.lead(gclid="G-OLD", marketing_consent=1)
+		with FakePlatform([("POST", "oauth2", "google_token.json"), ("POST", ":uploadClickConversions", "google_upload_partial_failure.json")]).patch():
+			self.qualify(lead)
+		status, error = frappe.db.get_value("RevOps Conversion Event", {"reference_name": lead.name}, ["status", "error"])
+		self.assertEqual(status, "Failed")
+		self.assertIn("too old", error)
+
+	def test_the_same_event_is_sent_once(self):
+		integration("Google Ads", conversion_actions="Qualified=555", **GOOGLE)
+		lead = self.lead(gclid="G-ONCE", marketing_consent=1)
+		fake = FakePlatform([("POST", "oauth2", "google_token.json"), ("POST", ":uploadClickConversions", "google_upload_click_conversions.json")])
+		with fake.patch():
+			self.qualify(lead)
+			lead.status = "Nurture"
+			lead.save()
+			self.qualify(lead)
+		self.assertEqual(len(fake.called(":uploadClickConversions")), 1)
+
+
+class TestMetaAndLinkedIn(ConversionCase):
+	def test_won_deal_goes_to_meta_capi_with_the_meta_lead_id_and_value(self):
+		integration("Meta Ads", property_id="dataset-1", access_token="tok", conversion_actions="Won=Purchase")
+		lead = self.lead(marketing_consent=1, facebook_lead_id="1234567890123", source="Meta Ads", offer="Process Audit")
+		organization = f"Conv Org {unique()}"
+		frappe.get_doc({"doctype": "CRM Organization", "organization_name": organization}).insert()
+		deal = frappe.get_doc(
+			{"doctype": "CRM Deal", "lead": lead.name, "organization": organization, "source": "Meta Ads", "marketing_consent": 1, "implementation_fee": 300000, "hosting_mrr": 10000}
+		).insert()
+		fake = FakePlatform([("POST", "dataset-1/events", "meta_capi_events.json")])
+		with fake.patch():
+			deal.status = "Won"
+			deal.save()
+		data = fake.calls[0]["json"]["data"][0]
+		self.assertEqual(data["event_name"], "Purchase")
+		self.assertEqual(data["action_source"], "system_generated")
+		self.assertEqual(data["user_data"]["lead_id"], 1234567890123)
+		self.assertEqual(data["custom_data"]["value"], 420000)
+		self.assertEqual(data["custom_data"]["event_source"], "crm")
+
+	def test_linkedin_conversion_carries_the_click_id_and_hashed_email(self):
+		integration("LinkedIn Ads", access_token="tok", conversion_actions="Qualified=987")
+		lead = self.lead(marketing_consent=1, li_fat_id="li-uuid-1", source="LinkedIn Ads", offer="Process Audit")
+		fake = FakePlatform([("POST", "/rest/conversionEvents", lambda url, params, body: {})])
+		with fake.patch():
+			self.qualify(lead)
+		body = fake.calls[0]["json"]
+		self.assertEqual(body["conversion"], "urn:lla:llaPartnerConversion:987")
+		self.assertIn({"idType": "LINKEDIN_FIRST_PARTY_ADS_TRACKING_UUID", "idValue": "li-uuid-1"}, body["user"]["userIds"])
+		self.assertIn({"idType": "SHA256_EMAIL", "idValue": sha(lead.email.strip().lower())}, body["user"]["userIds"])
+
+	def test_a_lead_with_nothing_a_platform_can_match_on_is_skipped(self):
+		integration("LinkedIn Ads", access_token="tok", conversion_actions="Qualified=987")
+		lead = self.lead(marketing_consent=1, email=None, mobile_no="9876501234")
+		with FakePlatform([]).patch():
+			self.qualify(lead)
+		self.assertFalse(frappe.db.exists("RevOps Conversion Event", {"reference_name": lead.name, "platform": "LinkedIn Ads"}))
