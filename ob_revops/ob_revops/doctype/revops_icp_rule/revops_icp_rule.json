@@ -1,0 +1,70 @@
+{
+ "actions": [],
+ "creation": "2026-10-08 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "icp_fit",
+  "industry",
+  "territory",
+  "employees_from",
+  "employees_to",
+  "min_annual_revenue"
+ ],
+ "fields": [
+  {
+   "fieldname": "icp_fit",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "ICP Fit",
+   "options": "\nA - Ideal\nB - Good\nC - Weak\nX - Not ICP",
+   "reqd": 1
+  },
+  {
+   "fieldname": "industry",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Industry",
+   "options": "CRM Industry"
+  },
+  {
+   "fieldname": "territory",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Territory",
+   "options": "CRM Territory"
+  },
+  {
+   "fieldname": "employees_from",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Employees From",
+   "options": "\n1-10\n11-50\n51-200\n201-500\n501-1000\n1000+"
+  },
+  {
+   "fieldname": "employees_to",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Employees To",
+   "options": "\n1-10\n11-50\n51-200\n201-500\n501-1000\n1000+"
+  },
+  {
+   "fieldname": "min_annual_revenue",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Min Annual Revenue"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-10-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OB RevOps",
+ "name": "RevOps ICP Rule",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

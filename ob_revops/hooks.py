@@ -8,7 +8,7 @@ app_license = "mit"
 # Apps
 # ------------------
 
-# required_apps = []
+required_apps = ["crm"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -96,7 +96,8 @@ app_license = "mit"
 # ------------
 
 # before_install = "ob_revops.install.before_install"
-# after_install = "ob_revops.install.after_install"
+after_install = "ob_revops.setup.after_install"
+after_migrate = "ob_revops.setup.after_migrate"
 
 # Uninstallation
 # ------------
@@ -272,3 +273,14 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+doc_events = {
+	"CRM Lead": {
+		"before_validate": "ob_revops.rules.lead_before_validate",
+		"validate": "ob_revops.rules.lead_validate",
+	},
+	"CRM Deal": {
+		"before_validate": "ob_revops.rules.deal_before_validate",
+		"validate": "ob_revops.rules.deal_validate",
+	},
+}

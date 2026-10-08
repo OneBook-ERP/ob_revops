@@ -1,0 +1,222 @@
+# Working in this repo
+
+OB RevOps is OneBook's marketing and sales operations layer on top of Frappe CRM.
+OneBook sells managed ERPNext implementation and hosting (B2B SaaS), so a deal is a
+one-time implementation fee plus recurring hosting, and the funnel is long and
+mostly human. This app exists to make that funnel measurable: a clean lead model,
+attribution on every lead, ad and organic spend in the same database, and the
+metrics built from them (CPL, cost per demo, CAC, payback, velocity).
+
+Step 1 (capture: fields, records, rules, mapping) is built and installed on
+`project.localhost` and `project-test.localhost` — **not on atom**. This file
+records the decisions, the facts about the live data that drove them, and how the
+code carries them. Keep it current — when a decision changes, change it here.
+
+## The shape of it
+
+| What | Where |
+|---|---|
+| The model as data | `ob_revops/defaults.py` — statuses, sources, offers, lost reasons, ICP seed rules, and the `*_MAP` tables from old names to new. Change the model here, nowhere else |
+| Fields on other apps' doctypes | `ob_revops/custom_fields.py` — CRM Lead, CRM Deal, CRM Lead Source, UTM Campaign, FCRM Settings |
+| Install / migrate | `ob_revops/setup.py` — `after_install` and `after_migrate`; `apply_model` (one-time mapping), `seed_settings`, `ensure_layouts` |
+| Data rules | `ob_revops/rules.py`, wired by `doc_events` on CRM Lead and CRM Deal |
+| Own doctypes | `Lead Offer`, `RevOps ICP Rule` (child of FCRM Settings) |
+| One-time patch | `patches/apply_revops_model.py` |
+
+**Settings live on CRM's own `FCRM Settings`, in a "RevOps" tab** — the user
+asked for that over a separate settings doctype. They are edited in Desk
+(`/app/fcrm-settings`): CRM's `/crm` settings modal is a hardcoded Vue menu
+(`crm/frontend/src/components/Settings/Settings.vue`) with no extension point,
+and we do not edit `apps/crm`.
+
+**`apply_model` runs once per site, from two places.** The patch covers sites
+that already had the app; `after_install` covers fresh installs, because Frappe
+marks every patch done on install. **Installing this app on atom therefore runs
+the status and source mapping on live data** — get the user's go-ahead first.
+`after_migrate` only creates what is missing and never overwrites, so edits made
+in the UI survive.
+
+**A single doctype ignores custom-field defaults once it has stored values.**
+That is why `seed_settings` writes the RevOps switches explicitly; without it
+every rule started switched off (found by the tests).
+
+**CRM's UI draws forms from `CRM Fields Layout` records**, not the doctype. A new
+field is invisible in `/crm` until `setup.ensure_layouts` adds it to the Side
+Panel or Quick Entry layout. Tabbed layouts are left alone rather than guessed at.
+
+**Rules never refuse a lead that arrived on its own.** `rules.is_interactive()`
+— a signed-in person in a request, not an import — decides whether a missing
+source is an error or gets filed as `Unattributed`. Facebook sync, web forms and
+background jobs always get through. The source and offer checks fire only on
+insert or when the source changes, so history without an offer stays editable.
+A converted deal skips the source check: the lead was the gate.
+
+**Names CRM depends on.** CRM defaults new leads to `New`, marks converted ones
+`Qualified` with `db_set` (skipping validation — so the ICP-fit-to-qualify rule
+only catches hand edits), and its Facebook sync writes source `Facebook`. All
+three records stay; `SOURCE_ALIASES` turns `Facebook` into Meta Ads + offer Meta
+Lead Form. Deal lost reasons reuse CRM's own names (Pricing, Competition, Budget
+Constraints, …) rather than duplicating them.
+
+## Where it sits
+
+| What | Where |
+|---|---|
+| Bench | `/workspace/development/project-bench` (port 8002) |
+| Dev site | `project.localhost` |
+| Test site | `project-test.localhost` — **tests run here only**; they create and delete documents |
+| Live | `https://atom.onebook.app` — CRM at `/crm`. Real customer data. Read-only unless the user says otherwise |
+| Depends on | `crm` (Frappe CRM 1.86). `ob_projects` is optional — linked to, never required |
+
+**Never edit `apps/crm`.** Everything this app needs on CRM's doctypes goes in as
+custom fields, property setters, records (statuses, sources) or `doc_events`
+hooks owned here. CRM is upstream and gets pulled on every `bench update`.
+
+**Two apps, one direction.** ob_projects must not learn about CRM. This app may
+link marketing campaigns to ob_projects tasks (through Task's existing
+`context_doctype` / `context_record`) when ob_projects is installed, and must
+degrade quietly when it is not.
+
+## The model we agreed (2026-10-08)
+
+### Lead: three questions, three fields
+
+The live statuses mixed stage, ICP fit and next action in one field. They are
+split:
+
+- **Stage** — `CRM Lead.status`: New → Attempting Contact → Connected → Nurture →
+  Qualified, plus Disqualified (type Lost). Nurture needs a revisit date.
+  Disqualified needs a reason: Not ICP, Different Need, Junk / Invalid Contact,
+  Duplicate, Unresponsive, Student / Job Seeker / Vendor Pitch.
+- **ICP fit** — new field `icp_fit`: A – Ideal, B – Good, C – Weak, X – Not ICP.
+  **The criteria are settings, not code** (industry, staff band, turnover band,
+  current system, geography) — the user wants to tune them. Default draft:
+  A = manufacturing / distribution / trading, 11–200 staff, on Tally/Excel/legacy,
+  India or an ABM country; B = adjacent industry or small with real complexity;
+  C = 1–10 staff, simple need; X = individual, student, or a need we don't serve.
+- **Intent** — CRM's own `lead_temperature` (Cold / Warm / Hot), which existed but
+  was empty on every live lead. Hot = asked for demo, pricing, trial or audit, or
+  replied positively. Warm = engaged (download, webinar, Self Diagnose, a reply).
+  Cold = nothing yet.
+
+**MQL** is computed, not chosen: fit A/B and intent Warm/Hot and not Disqualified,
+with `mql_on` stamped the first time it becomes true. **SQL** is conversion to a
+deal. `custom_lead_type` (Client / Partner) already exists on atom; partner leads
+stay out of client funnel and CAC numbers.
+
+Live status → new model (confirmed with the user):
+
+| Live status | Becomes |
+|---|---|
+| New | New |
+| Open – Do call | Attempting Contact |
+| Contacted | Connected |
+| High Indent – Nurture | Nurture + Hot |
+| Maybe – ICP Less Indent ("maybe ICP, low intent") | Nurture + fit C + Cold |
+| Rethink – Different Need | Disqualified (Different Need) |
+| Junk – Don't Touch | Disqualified (Junk / Invalid Contact) |
+
+### Deal
+
+Stages: Meeting to Book (10) → Discovery Done (20) → Demo / Process Audit (30) →
+Proposal Sent (50) → Negotiation (70) → Ready to Close (90) → Won; Stalled (On
+Hold, needs a follow-up date, replaces Got Ghosted); Lost (needs a reason and,
+where there is one, the competitor). "Rethink – Diff Need" and "Junk – Use Less"
+become Lost with a reason, so they stop inflating pipeline.
+
+Value is split, because `deal_value` was 0 on 14 of 16 live deals and CAC payback
+needs recurring revenue on its own: `implementation_fee`, `hosting_mrr`,
+`support_amc`, and first-year value = fee + 12 × MRR + AMC written into
+`deal_value`.
+
+### Source: four layers, never one dropdown
+
+| Layer | Field | Answers |
+|---|---|---|
+| Channel | `source` (CRM Lead Source) + `channel_group`, `is_paid` on the source | Where did they come from |
+| Campaign | `campaign` → Marketing Campaign | Which campaign or list |
+| Offer | `offer` → Lead Offer | Which CTA they took |
+| Touch | `utm_*`, `gclid`, `fbclid`, `li_fat_id`, landing page, referrer — first touch **and** last touch | Captured by web forms, not typed |
+
+Channel groups: Outbound (Cold Call, Cold Email (Apollo), LinkedIn Outreach, ABM,
+List Import), Inbound – Organic (Website – Search / Direct / Unattributed, YouTube,
+Instagram, LinkedIn Organic, WhatsApp), Inbound – Paid (Google Ads, Meta Ads,
+LinkedIn Ads, YouTube Ads), Referral (Customer Referral, Personal Network,
+Customer's Vendor), Partner (Sales Partner, CA / Accountant Partner, Frappe
+Ecosystem), Events (Webinar, Exhibition / Event, Walk In), Existing (Existing
+Customer — upsell deals only).
+
+Offers: Demo Request, Free Trial, Process Audit, Self Diagnose, Migration
+Assessment, Pricing / Quote, Content Download, Webinar Registration, WhatsApp
+Chat, Contact Form. On atom, "Free Trial", "Process Audit", "Self Diagnose",
+"Migration" and "Demo" were sources; they are offers.
+
+Live source → new layers: Campaign (26) → **Google Ads** (confirmed); ABM (23) →
+ABM + campaign "ABM – Denmark 2026" (all 23 are Denmark); the three bulk imports
+(2026-06-18: 48, 2026-06-25: 38, 2026-08-01: 63 by Administrator) → List Import
+with one campaign per batch; Known → Personal Network; Reference → Customer
+Referral; YT Video → YouTube. A lead whose origin is unknown is **Unattributed** —
+never guess a channel to make a report look complete.
+
+### Rules that keep the numbers honest
+
+- Source is required on every new lead; offer is required when the channel is
+  Inbound; ICP fit is required before Qualified.
+- Imports carry a campaign and run a dedupe on normalised mobile (last 10 digits)
+  and lower-cased email. atom had 6 duplicate mobiles and 2 duplicate emails.
+- Lead → deal conversion copies channel, campaign, offer and touch fields. Check
+  what `crm_lead.py`'s conversion copies before relying on matching fieldnames.
+- Report cohorts by **lead-created month**, not close month. Show first-touch and
+  last-touch side by side, plus self-reported source. No multi-touch model until
+  volume justifies one.
+- Normalise money to INR; LinkedIn and Meta ad accounts are often billed in USD.
+
+## What atom looked like (read 2026-10-08)
+
+399 leads, 16 deals (5 Won ≈ ₹18L, open ≈ ₹16L), 68 CRM Tasks (all on leads, 10
+overdue), 14 manual call logs, no Facebook lead sync, no telephony. 276 leads had
+no source. `lead_score` and `lead_temperature` empty everywhere; `industry` blank
+on 377; `no_of_employees` = 1-10 on 381 (the form default, not data);
+`first_responded_on` on 3, so speed-to-lead is not measurable yet. Existing custom
+fields: `CRM Lead.custom_lead_type`, `CRM Lead.custom_meeting_date`,
+`CRM Deal.erpnext_customer`. A personal Gmail user owned 24 leads — raised with the
+user as an access question.
+
+## Planned shape
+
+Built in this order; each step should leave the numbers more trustworthy than
+before it.
+
+1. Capture: **done on dev** — fields, records, rules, mapping, settings tab.
+   Still open: web form UTM capture on onebook.app, import dedupe, tagging atom's
+   blank-source bulk imports (Jun 18, Jun 25, Aug 1) as List Import with a
+   campaign each, and the ABM – Denmark 2026 campaign.
+2. Marketing work in ob_projects: internal projects, task types, campaign link,
+   My Day showing CRM Tasks alongside.
+3. Spend: `Ad Spend Daily` from CSV first, then Google Ads, Meta Insights,
+   LinkedIn adAnalytics. Apollo enrichment for the empty firmographics.
+4. Metrics and dashboards (Frappe Insights over the same database).
+5. Feedback loops: Google offline conversions / Enhanced Conversions for Leads,
+   Meta Conversions API for CRM, LinkedIn Conversions API.
+6. Organic: GA4, Search Console, YouTube Analytics, Instagram, LinkedIn page.
+
+Platform API access (Google Ads developer token, LinkedIn Advertising and
+Community Management APIs, Meta app review) takes weeks — request it before the
+code needs it. Uploading hashed lead data to ad platforms and enriching through
+Apollo falls under India's DPDP Act: consent wording on forms comes first.
+
+## Working habits
+
+- **Data changes on atom need the user's explicit go-ahead,** every time. Status
+  and source migrations run on `project.localhost` first, as patches, and are
+  reviewed before they reach atom.
+- **No real PII leaves atom.** Dev data is synthetic, shaped like atom's
+  distribution (sources, statuses, months, deal sizes), never copied rows.
+- Credentials (ad platform tokens, Apollo key) live in Password fields or
+  `site_config.json`, never in the repo.
+- Tests: `bench --site project-test.localhost run-tests --app ob_revops`.
+- `bench --site project.localhost migrate` after touching fields, doctypes or
+  fixtures.
+- Comments explain *why*; name tests after the behaviour.
+- When CRM or Frappe behaves unexpectedly, read its source in `apps/crm` or
+  `apps/frappe` before working around it.
