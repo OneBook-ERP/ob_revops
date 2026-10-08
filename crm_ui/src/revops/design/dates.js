@@ -22,8 +22,35 @@ export function toISODateTime(date) {
 	return `${toISODate(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}:00`
 }
 
+/** Now on the site's clock, as a local Date with the site's wall-clock fields.
+ * Server times are site time, so "today" and the now-line must be too, whatever
+ * timezone the browser is in. CRM's boot puts the site zone on window.timezone. */
+export function siteNow() {
+	const zone = window.timezone?.system
+	if (!zone) return new Date()
+	try {
+		const parts = Object.fromEntries(
+			new Intl.DateTimeFormat('en-US', {
+				timeZone: zone,
+				hourCycle: 'h23',
+				year: 'numeric',
+				month: '2-digit',
+				day: '2-digit',
+				hour: '2-digit',
+				minute: '2-digit',
+				second: '2-digit',
+			})
+				.formatToParts(new Date())
+				.map((part) => [part.type, Number(part.value)]),
+		)
+		return new Date(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second)
+	} catch {
+		return new Date()
+	}
+}
+
 export function todayISO() {
-	return toISODate(new Date())
+	return toISODate(siteNow())
 }
 
 export function addDays(isoDate, days) {

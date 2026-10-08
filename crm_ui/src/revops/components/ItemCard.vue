@@ -3,6 +3,7 @@
 		:draggable="!locked"
 		:class="['rounded-md border p-2.5', carried ? 'border-outline-amber-2 bg-surface-amber-1' : 'border-outline-gray-2 bg-surface-white', locked ? '' : 'cursor-grab active:cursor-grabbing']"
 		@dragstart="$emit('drag', $event)"
+		@dragend="$emit('dragend')"
 	>
 		<div class="flex items-start gap-2">
 			<input
@@ -10,7 +11,7 @@
 				type="checkbox"
 				class="mt-1 rounded border-outline-gray-3"
 				:aria-label="`Mark ${item.title} done`"
-				@change="$emit('done')"
+				@change="$emit('done', $event)"
 			/>
 			<a :href="item.route" target="_blank" rel="noopener" class="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3">
 				<span class="block text-base font-medium leading-snug text-ink-gray-9">{{ item.title }}</span>
@@ -39,7 +40,7 @@ const props = defineProps({
 	locked: { type: Boolean, default: false },
 	carried: { type: Boolean, default: false },
 })
-const emit = defineEmits(['drag', 'schedule', 'done'])
+const emit = defineEmits(['drag', 'dragend', 'schedule', 'done'])
 
 const due = computed(() => dueInfo(props.item.due, props.date))
 const slots = [9, 10, 11, 12, 14, 15, 16, 17].map((hour) => ({

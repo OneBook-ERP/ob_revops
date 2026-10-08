@@ -57,8 +57,9 @@
 							:locked="locked"
 							:carried="group.key === 'carried_over'"
 							@drag="startDrag($event, { item })"
+							@dragend="endDrag"
 							@schedule="(startMin) => scheduleItem(item, startMin)"
-							@done="completeTask(item)"
+							@done="(event) => completeTask(item, event)"
 						/>
 					</ul>
 				</section>
@@ -101,6 +102,7 @@
 						:class="['group absolute cursor-pointer overflow-hidden rounded-md border-l-4 px-2 py-1 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4', blockClass(block.record)]"
 						:style="block.style"
 						@dragstart="startDrag($event, { block: block.record })"
+						@dragend="endDrag"
 						@click="openBlock(block.record)"
 						@keydown.enter="openBlock(block.record)"
 					>
@@ -156,12 +158,13 @@ import TimeEntryDialog from '@/revops/components/TimeEntryDialog.vue'
 import { call } from '@/revops/api'
 import { useQuery } from '@/revops/useQuery'
 import { useBlockResize } from '@/revops/useBlockResize'
-import { addDays, formatTime, parseDate, toISODateTime, todayISO } from '@/revops/design/dates'
+import { addDays, formatTime, parseDate, siteNow, toISODateTime, todayISO } from '@/revops/design/dates'
 import { atMinutes, blockDuration, clockLabel, formatDuration, minutesOfDay } from '@/revops/design/schedule'
 
 const START_HOUR = 7
 const END_HOUR = 21
 const HOUR_PX = 64
+const DAY_MINUTES = (END_HOUR - START_HOUR + 1) * 60
 const HOURS = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, index) => START_HOUR + index)
 const GROUPS = [
 	{ key: 'carried_over', label: 'Carried over', hint: 'Booked on an earlier day and still open. Give it a time again.' },
@@ -177,7 +180,7 @@ const router = useRouter()
 
 // "Today" is re-read every minute and on focus, so a tab left open overnight moves on.
 const today = ref(todayISO())
-const now = ref(new Date())
+const now = ref(siteNow())
 const date = computed(() => route.query.date || today.value)
 const isToday = computed(() => date.value === today.value)
 
@@ -237,27 +240,23 @@ const blocks = computed(() => {
 		})
 		.sort((a, b) => a.start - b.start)
 
-	// Overlapping work shares the row side by side.
-	const lanesEnd = []
-	for (const block of timed) {
-		let lane = lanesEnd.findIndex((end) => end <= block.start)
-		if (lane === -1) lane = lanesEnd.length
-		lanesEnd[lane] = block.end
-		block.lane = lane
-	}
-	const laneCount = Math.max(1, lanesEnd.length)
+	assignLanes(timed)
 
 	return timed.map((block) => {
-		const top = Math.max(0, minutesFromStart(block.start)) * (HOUR_PX / 60)
-		const height = Math.max(26, (block.minutes * HOUR_PX) / 60 - 2)
+		// Only the part inside the hours drawn shows; a block wholly outside them
+		// sits on the nearest edge so it can still be opened and moved.
+		const from = clampToDay(minutesFromStart(block.start))
+		const to = clampToDay(minutesFromStart(block.end))
+		const height = Math.max(26, ((to - from) * HOUR_PX) / 60 - 2)
+		const top = Math.min((from * HOUR_PX) / 60, (DAY_MINUTES * HOUR_PX) / 60 - height)
 		return {
 			...block,
 			compact: height < 40,
 			style: {
 				top: `${top}px`,
 				height: `${height}px`,
-				left: `calc(4.5rem + (100% - 5.25rem) * ${block.lane / laneCount})`,
-				width: `calc((100% - 5.25rem) / ${laneCount} - 4px)`,
+				left: `calc(4.5rem + (100% - 5.25rem) * ${block.lane / block.laneCount})`,
+				width: `calc((100% - 5.25rem) / ${block.laneCount} - 4px)`,
 			},
 		}
 	})
@@ -266,7 +265,7 @@ const blocks = computed(() => {
 const nowTop = computed(() => {
 	if (!isToday.value) return null
 	const minutes = minutesFromStart(now.value)
-	return minutes < 0 || minutes > (END_HOUR - START_HOUR + 1) * 60 ? null : minutes * (HOUR_PX / 60)
+	return minutes < 0 || minutes > DAY_MINUTES ? null : minutes * (HOUR_PX / 60)
 })
 
 const dropHour = ref(null)
@@ -279,6 +278,34 @@ const submitOpen = ref(false)
 
 function minutesFromStart(value) {
 	return (value.getHours() - START_HOUR) * 60 + value.getMinutes()
+}
+
+function clampToDay(minutes) {
+	return Math.min(Math.max(minutes, 0), DAY_MINUTES)
+}
+
+/** Side by side only where work overlaps: lanes are counted per cluster of blocks
+ * that overlap directly or through each other, so one clash narrows only itself. */
+function assignLanes(sorted) {
+	let cluster = []
+	let lanesEnd = []
+	let clusterEnd = null
+	const close = () => cluster.forEach((block) => (block.laneCount = lanesEnd.length))
+	for (const block of sorted) {
+		if (clusterEnd !== null && block.start >= clusterEnd) {
+			close()
+			cluster = []
+			lanesEnd = []
+			clusterEnd = null
+		}
+		let lane = lanesEnd.findIndex((end) => end <= block.start)
+		if (lane === -1) lane = lanesEnd.length
+		lanesEnd[lane] = block.end
+		block.lane = lane
+		cluster.push(block)
+		if (clusterEnd === null || block.end > clusterEnd) clusterEnd = block.end
+	}
+	close()
 }
 
 function blockClass(record) {
@@ -308,6 +335,14 @@ function startDrag(event, payload) {
 	dragging.value = payload
 	event.dataTransfer.setData('text/plain', payload.block?.name || payload.item.name)
 	event.dataTransfer.effectAllowed = 'move'
+}
+
+// A drag cancelled with Escape or dropped outside fires no drop; without this the
+// stale card would be booked by the next drop on the timeline.
+function endDrag() {
+	dragging.value = null
+	removing.value = false
+	dropHour.value = null
 }
 
 function onAsideDragOver(event) {
@@ -406,11 +441,13 @@ async function splitAt(block) {
 	reload()
 }
 
-async function completeTask(item) {
+async function completeTask(item, event) {
 	try {
 		await call('ob_revops.api.my_day.complete_crm_task', { name: item.name })
 		toast.success(`Done · ${item.title}`)
 	} catch (error) {
+		// The card stays, so its box must not look ticked.
+		if (event?.target) event.target.checked = false
 		toast.error(error.message)
 	}
 	reload()
@@ -436,7 +473,7 @@ function shift(days) {
 
 function tick() {
 	today.value = todayISO()
-	now.value = new Date()
+	now.value = siteNow()
 }
 
 let timer = null

@@ -1,0 +1,8 @@
+{
+  "label": "Team Setup",
+  "icon": "user-cog",
+  "route": "Team Setup",
+  "path": "/team-setup",
+  "component": "foundations/TeamSetup.vue",
+  "order": 70
+}

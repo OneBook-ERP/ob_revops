@@ -76,7 +76,9 @@ const EDITS = [
 		name: 'vite: build into ob_revops',
 		file: 'vite.config.js',
 		find: `        indexHtmlPath: '../crm/www/crm.html',\n`,
-		replace: `        outDir: '../ob_revops/public/crm',\n        indexHtmlPath: '../ob_revops/crm_frontend/dist-index.html',\n`,
+		// frappe-ui copies the built index.html to indexHtmlPath (relative to the
+		// work dir). Keep that copy inside the work dir; build.mjs writes crm.html.
+		replace: `        outDir: '../ob_revops/public/crm',\n        indexHtmlPath: 'dist-index.html',\n`,
 	},
 	{
 		// Source maps roughly double the build's memory; on a shared bench
