@@ -22,6 +22,34 @@ code carries them. Keep it current — when a decision changes, change it here.
 | Data rules | `ob_revops/rules.py`, wired by `doc_events` on CRM Lead and CRM Deal |
 | Own doctypes | `Lead Offer`, `RevOps ICP Rule` (child of FCRM Settings) |
 | One-time patch | `patches/apply_revops_model.py` |
+| My Day API | `ob_revops/api/my_day.py` — `get_day`, `schedule`, `complete_crm_task` |
+| CRM override | `crm_ui/build.mjs` + `crm_ui/src/revops/` — builds CRM's frontend with My Day into `ob_revops/www/crm.html` |
+
+**ob_revops overrides CRM's `/crm` page.** Frappe serves a www page from the
+app installed last (`frappe/website/page_renderers/template_page.py` walks
+installed apps in reverse), and ob_revops is installed after crm, so
+`ob_revops/www/crm.html` wins. `crm_ui/build.mjs` makes it on every `bench build
+--app ob_revops`: copy CRM's current `frontend/`, apply the anchored `EDITS`
+(sidebar item after Dashboard, `/my-day` route, build output), add
+`crm_ui/src/revops/`, build to `ob_revops/public/crm`. `www/crm.py` re-exports
+CRM's own context. Consequences worth knowing:
+- **After every CRM update, rebuild ob_revops** (`bench build` does all apps);
+  until then `/crm` serves the previous build of CRM.
+- **An edit whose anchor moved stops the build** with the edit's name. Fix the
+  edit in `build.mjs`; never copy a whole CRM file into `crm_ui` instead — that
+  silently freezes CRM's version of it.
+- **`crm.html` is written only after a successful build.** Delete
+  `ob_revops/www/crm.html` to fall back to CRM's own page.
+- New CRM-side pages go under `crm_ui/src/revops/` and import CRM's own pieces
+  (`@/components/LayoutHeader.vue`) for the native look; frappe-ui is CRM's
+  pinned version.
+
+**My Day shares its hours with ob_projects.** CRM blocks are `OB Time Entry`
+rows with `reference_doctype`/`reference_name` (custom fields owned here) and the
+CRM activity type from FCRM Settings. Moving, splitting, removing and submitting
+call ob_projects' endpoints, so both My Day pages agree and one day is one
+timesheet. Using it needs an Employee record and the Projects User role on top of
+Sales User.
 
 **Settings live on CRM's own `FCRM Settings`, in a "RevOps" tab** — the user
 asked for that over a separate settings doctype. They are edited in Desk

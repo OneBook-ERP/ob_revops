@@ -1,6 +1,13 @@
 # CRM My Day — design
 
-Date: 2026-10-08 · Status: approved; plan in docs/superpowers/plans/2026-10-08-crm-my-day.md
+Date: 2026-10-08 · Status: implemented 2026-10-08
+
+**Revision during implementation:** at the user's request the page lives inside
+CRM itself — sidebar item after Dashboard, route `/crm/my-day` — instead of a
+standalone `/revops` page. ob_revops overrides CRM's `/crm` www page with a build
+of CRM's own frontend plus anchored edits (`crm_ui/build.mjs`); the user-menu
+link was retired. The Frontend section below describes the superseded
+standalone build.
 
 ## Intent
 
