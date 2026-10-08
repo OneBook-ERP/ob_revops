@@ -98,6 +98,13 @@ def get_custom_fields():
 			],
 			"slug",
 		),
+		"OB Time Entry": _chain(
+			[
+				{"fieldname": "reference_doctype", "fieldtype": "Link", "label": "Reference Type", "options": "DocType", "read_only": 1},
+				{"fieldname": "reference_name", "fieldtype": "Dynamic Link", "label": "Reference", "options": "reference_doctype", "read_only": 1},
+			],
+			"activity_type",
+		),
 		"FCRM Settings": _chain(
 			[
 				{"fieldname": "revops_tab", "fieldtype": "Tab Break", "label": "RevOps"},
@@ -108,6 +115,8 @@ def get_custom_fields():
 				{"fieldname": "revops_rules_col", "fieldtype": "Column Break"},
 				{"fieldname": "nurture_revisit_days", "fieldtype": "Int", "label": "Default revisit for Nurture leads (days)", "default": "30"},
 				{"fieldname": "stalled_follow_up_days", "fieldtype": "Int", "label": "Default follow-up for Stalled deals (days)", "default": "14"},
+				{"fieldname": "closing_window_days", "fieldtype": "Int", "label": "My Day: deals closing within (days)", "default": "14"},
+				{"fieldname": "crm_activity_type", "fieldtype": "Link", "label": "My Day: activity type for CRM time", "options": "Activity Type"},
 				{"fieldname": "icp_section", "fieldtype": "Section Break", "label": "ICP Fit Rules"},
 				{
 					"fieldname": "suggest_icp_fit",

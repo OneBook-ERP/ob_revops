@@ -8,7 +8,7 @@ app_license = "mit"
 # Apps
 # ------------------
 
-required_apps = ["crm"]
+required_apps = ["crm", "ob_projects"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -284,3 +284,17 @@ doc_events = {
 		"validate": "ob_revops.rules.deal_validate",
 	},
 }
+
+# CRM syncs this hook into FCRM Settings -> dropdown_items on every migrate
+# (crm/fcrm/doctype/fcrm_settings/fcrm_settings.py: sync_table). Non-standard,
+# so CRM's user menu opens the route instead of looking for a built-in handler.
+standard_dropdown_items = [
+	{
+		"name1": "ob_revops_my_day",
+		"label": "My Day",
+		"type": "Route",
+		"route": "/revops/my-day",
+		"icon": "calendar",
+		"is_standard": 0,
+	},
+]

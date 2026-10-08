@@ -10,9 +10,13 @@ import json
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.utils import cint
 
 from ob_revops import defaults
 from ob_revops.custom_fields import get_custom_fields
+
+
+MY_DAY_ACTIVITY_TYPE = "Sales"
 
 
 def after_install():
@@ -21,12 +25,33 @@ def after_install():
 	apply_model()
 	seed_settings()
 	ensure_layouts()
+	ensure_activity_type()
+	sync_crm_menu()
 
 
 def after_migrate():
 	ensure_custom_fields()
 	ensure_records()
 	ensure_layouts()
+	ensure_activity_type()
+	sync_crm_menu()
+
+
+def ensure_activity_type():
+	"""CRM time goes on the timesheet under this activity type."""
+	if not frappe.db.exists("Activity Type", MY_DAY_ACTIVITY_TYPE):
+		frappe.get_doc({"doctype": "Activity Type", "activity_type": MY_DAY_ACTIVITY_TYPE}).insert(
+			ignore_permissions=True
+		)
+	return MY_DAY_ACTIVITY_TYPE
+
+
+def sync_crm_menu():
+	# CRM only syncs its menu in its own after_migrate; a fresh install of this app
+	# would otherwise wait for the next migrate to show "My Day".
+	from crm.fcrm.doctype.fcrm_settings.fcrm_settings import sync_table
+
+	sync_table("dropdown_items", "standard_dropdown_items")
 
 
 def ensure_custom_fields():
@@ -162,8 +187,11 @@ def seed_settings():
 	"""
 	settings = frappe.get_single("FCRM Settings")
 	for field in get_custom_fields()["FCRM Settings"]:
-		if field.get("default") is not None:
-			settings.set(field["fieldname"], int(field["default"]))
+		if field.get("default") is None:
+			continue
+		value = field["default"]
+		settings.set(field["fieldname"], cint(value) if field["fieldtype"] in ("Check", "Int") else value)
+	settings.crm_activity_type = settings.crm_activity_type or ensure_activity_type()
 	if not settings.get("icp_rules"):
 		for rule in defaults.DEFAULT_ICP_RULES:
 			if rule.get("industry") and not frappe.db.exists("CRM Industry", rule["industry"]):
