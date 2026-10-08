@@ -1,0 +1,173 @@
+{
+ "actions": [],
+ "autoname": "field:platform",
+ "creation": "2026-10-08 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "platform",
+  "enabled",
+  "account_id",
+  "property_id",
+  "login_customer_id",
+  "api_version",
+  "sync_days",
+  "column_break_1",
+  "last_synced_at",
+  "conversion_actions",
+  "credentials_section",
+  "api_key",
+  "client_id",
+  "client_secret",
+  "column_break_2",
+  "refresh_token",
+  "access_token",
+  "developer_token",
+  "webhook_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "platform",
+   "fieldtype": "Select",
+   "label": "Platform",
+   "options": "Google Ads\nMeta Ads\nLinkedIn Ads\nApollo\nGA4\nSearch Console\nYouTube\nInstagram\nLinkedIn Page",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "0",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "account_id",
+   "fieldtype": "Data",
+   "label": "Account ID",
+   "description": "Google Ads customer ID, Meta ad account (without act_), LinkedIn sponsored account, Apollo sending email account."
+  },
+  {
+   "fieldname": "property_id",
+   "fieldtype": "Data",
+   "label": "Property / Site / Page ID",
+   "description": "GA4 property, Search Console site URL, YouTube channel, Instagram user, LinkedIn organization, Meta dataset (CAPI)."
+  },
+  {
+   "fieldname": "login_customer_id",
+   "fieldtype": "Data",
+   "label": "Google Ads Login Customer ID",
+   "depends_on": "eval:doc.platform=='Google Ads'"
+  },
+  {
+   "fieldname": "api_version",
+   "fieldtype": "Data",
+   "label": "API Version",
+   "description": "LinkedIn-Version header (YYYYMM) or Graph API version (v23.0). Empty uses the connector's default."
+  },
+  {
+   "fieldname": "sync_days",
+   "fieldtype": "Int",
+   "label": "Days to Re-sync",
+   "default": "3",
+   "description": "Platforms restate recent days; each sync re-reads this many."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_synced_at",
+   "fieldtype": "Datetime",
+   "label": "Last Synced At",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "conversion_actions",
+   "fieldtype": "Small Text",
+   "label": "Conversion Events",
+   "description": "One per line: CRM event = platform id. Events: Qualified, Demo, Won. E.g. Won=customers/123/conversionActions/456"
+  },
+  {
+   "fieldname": "credentials_section",
+   "fieldtype": "Section Break",
+   "label": "Credentials"
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "API Key"
+  },
+  {
+   "fieldname": "client_id",
+   "fieldtype": "Password",
+   "label": "Client ID"
+  },
+  {
+   "fieldname": "client_secret",
+   "fieldtype": "Password",
+   "label": "Client Secret"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "refresh_token",
+   "fieldtype": "Password",
+   "label": "Refresh Token"
+  },
+  {
+   "fieldname": "access_token",
+   "fieldtype": "Password",
+   "label": "Access Token"
+  },
+  {
+   "fieldname": "developer_token",
+   "fieldtype": "Password",
+   "label": "Developer Token",
+   "depends_on": "eval:doc.platform=='Google Ads'"
+  },
+  {
+   "fieldname": "webhook_key",
+   "fieldtype": "Password",
+   "label": "Webhook Key",
+   "description": "Shared secret a platform sends with lead-form webhooks (Google Ads lead forms)."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OB RevOps",
+ "name": "RevOps Integration",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "share": 1
+  },
+  {
+   "role": "Marketing Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "naming_rule": "By fieldname"
+}

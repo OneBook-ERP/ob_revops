@@ -1,0 +1,174 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-10-08 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "date",
+  "platform",
+  "account_id",
+  "campaign",
+  "column_break_1",
+  "platform_campaign_id",
+  "platform_campaign_name",
+  "ad_group",
+  "ad",
+  "numbers_section",
+  "impressions",
+  "clicks",
+  "platform_leads",
+  "column_break_2",
+  "spend",
+  "currency",
+  "spend_inr",
+  "imported_via"
+ ],
+ "fields": [
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "platform",
+   "fieldtype": "Select",
+   "label": "Platform",
+   "options": "Google Ads\nMeta Ads\nLinkedIn Ads\nYouTube Ads\nOther",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "account_id",
+   "fieldtype": "Data",
+   "label": "Account ID"
+  },
+  {
+   "fieldname": "campaign",
+   "fieldtype": "Link",
+   "label": "Campaign",
+   "options": "UTM Campaign",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "platform_campaign_id",
+   "fieldtype": "Data",
+   "label": "Platform Campaign ID"
+  },
+  {
+   "fieldname": "platform_campaign_name",
+   "fieldtype": "Data",
+   "label": "Platform Campaign Name"
+  },
+  {
+   "fieldname": "ad_group",
+   "fieldtype": "Data",
+   "label": "Ad Group / Ad Set"
+  },
+  {
+   "fieldname": "ad",
+   "fieldtype": "Data",
+   "label": "Ad"
+  },
+  {
+   "fieldname": "numbers_section",
+   "fieldtype": "Section Break",
+   "label": "Numbers"
+  },
+  {
+   "fieldname": "impressions",
+   "fieldtype": "Int",
+   "label": "Impressions"
+  },
+  {
+   "fieldname": "clicks",
+   "fieldtype": "Int",
+   "label": "Clicks"
+  },
+  {
+   "fieldname": "platform_leads",
+   "fieldtype": "Int",
+   "label": "Platform Leads",
+   "description": "Leads the platform itself counted; CRM leads are counted from CRM Lead."
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "spend",
+   "fieldtype": "Currency",
+   "label": "Spend",
+   "options": "currency"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency"
+  },
+  {
+   "fieldname": "spend_inr",
+   "fieldtype": "Currency",
+   "label": "Spend (INR)",
+   "in_list_view": 1,
+   "read_only": 1,
+   "description": "Spend converted with the Currency Exchange rate on or before the date."
+  },
+  {
+   "fieldname": "imported_via",
+   "fieldtype": "Select",
+   "label": "Imported Via",
+   "options": "\nCSV\nAPI\nManual",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OB RevOps",
+ "name": "Ad Spend Daily",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "share": 1
+  },
+  {
+   "role": "Marketing Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "share": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "date",
+ "sort_order": "DESC",
+ "states": [],
+ "naming_rule": "Random"
+}
