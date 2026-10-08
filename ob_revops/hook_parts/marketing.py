@@ -29,3 +29,6 @@ scheduler_events = {
 	"daily": ["ob_revops.marketing.sync.run_daily"],
 	"hourly": ["ob_revops.marketing.sync.run_hourly", "ob_revops.marketing.conversions.retry_pending", "ob_revops.marketing.nurture.run_due"],
 }
+
+after_install = "ob_revops.marketing.setup.after_migrate"
+after_migrate = "ob_revops.marketing.setup.after_migrate"
