@@ -60,3 +60,4 @@ jspm_packages/
 ob_revops/public/crm/
 ob_revops/www/crm.html
 crm_frontend/
+ob_revops/public/node_modules
