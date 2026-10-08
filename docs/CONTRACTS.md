@@ -57,3 +57,10 @@ Already built (core): lead/deal `icp_fit`, `offer`, `campaign`, `mql`, `mql_on`,
 ## Roles (foundations makes, everyone uses)
 
 `Marketing User`, `Marketing Manager` alongside CRM's `Sales User`, `Sales Manager`. Marketing doctypes: Marketing Manager full, Marketing User read/write, Sales roles read. Money (spend, budgets, CAC) visible to managers and System Manager only.
+
+As built (`ob_revops/foundations/permissions.py`, re-applied on every migrate, skipped until a doctype or field exists):
+- Lead Offer, UTM Campaign, Ad Spend Daily, Organic Metric Daily: Marketing Manager full; Marketing User read/write/create (no delete); Sales User and Sales Manager read.
+- RevOps Integration (holds credentials): Marketing Manager full; Marketing User read only; Sales roles none. RevOps Sync Log: Marketing roles and Sales Manager read; Marketing Manager may delete.
+- Permlevel 1 (money): `CRM Deal.implementation_fee/hosting_mrr/support_amc`, `UTM Campaign.budget/target_cpl`, `Ad Spend Daily.spend/spend_inr`. Read: Sales Manager, Marketing Manager, System Manager. Write: System Manager plus Sales Manager on deals, Marketing Manager on campaigns and spend. A new money field joins by adding it to `MONEY_FIELDS` there.
+- Rules are Custom DocPerms: once one exists Frappe ignores the doctype JSON's own perms, so **a permission change for these doctypes goes in `permissions.py`, not the doctype JSON**.
+- Server code that reads money for people without the role (dashboards) must use `frappe.get_all`/`frappe.db` deliberately or check `has_permlevel_access`; `frappe.get_list` drops permlevel-1 columns silently for them.

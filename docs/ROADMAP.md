@@ -194,11 +194,11 @@ or a "RevOps" dashboard page in the sidebar. 💭 decide which.
 - ✅ ob_revops app: CRM override build, RevOps settings tab on FCRM Settings
 - ✅ Data rules: source/offer required for people, never block automatic leads
 - ✅ Synthetic reference data on dev
-- 🔜 **atom rollout** — install ob_revops (also installs ob_projects + ERPNext there), runs the status/source mapping on the 399 real leads. Needs your go-ahead.
-- 📋 Roles: Sales User, Sales Manager, Marketing User, Marketing Manager — who sees spend and money
-- 📋 Employee records + Projects User role for everyone using My Day
+- 🔜 **atom rollout** — install ob_revops (also installs ob_projects + ERPNext there), runs the status/source mapping on the 399 real leads. Needs your go-ahead. Runbook: `docs/ROLLOUT.md`.
+- ✅ Roles: Sales User, Sales Manager, Marketing User, Marketing Manager — who sees spend and money (money on permlevel 1)
+- ✅ Team Setup page: Employee record + Projects User role for everyone using My Day (roles one click, Employee in Desk)
 - 📋 Integration accounts (credentials stored encrypted), sync logs
-- 📋 API access requests started early: Google Ads developer token, LinkedIn Advertising + Community Management, Meta app review
+- 📋 API access requests started early: Google Ads developer token, LinkedIn Advertising + Community Management, Meta app review — checklist in `docs/API_ACCESS.md`
 
 ---
 

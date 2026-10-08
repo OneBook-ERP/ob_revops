@@ -51,6 +51,15 @@ call ob_projects' endpoints, so both My Day pages agree and one day is one
 timesheet. Using it needs an Employee record and the Projects User role on top of
 Sales User.
 
+**Money is on permlevel 1; permissions live in code.** `foundations/permissions.py`
+puts the deal value split, campaign budget/target CPL and ad spend on permlevel 1
+(Sales Manager, Marketing Manager, System Manager) and writes Custom DocPerms for
+the marketing doctypes on every migrate. CRM's `/crm` honours permlevels: the side
+panel hides the field, `frappe.client.get` blanks it, list queries drop the column.
+`deal_value` (first-year total) stays on permlevel 0 and still shows the sum. Once
+a doctype has Custom DocPerms Frappe ignores its JSON perms — change them in
+`permissions.py`.
+
 **Settings live on CRM's own `FCRM Settings`, in a "RevOps" tab** — the user
 asked for that over a separate settings doctype. They are edited in Desk
 (`/app/fcrm-settings`): CRM's `/crm` settings modal is a hardcoded Vue menu
