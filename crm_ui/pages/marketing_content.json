@@ -1,0 +1,8 @@
+{
+  "label": "Content",
+  "icon": "calendar-range",
+  "route": "Content",
+  "path": "/content",
+  "component": "marketing/Content.vue",
+  "order": 24
+}

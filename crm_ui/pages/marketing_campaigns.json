@@ -1,0 +1,8 @@
+{
+  "label": "Campaigns",
+  "icon": "megaphone",
+  "route": "Campaigns",
+  "path": "/campaigns/:campaign?",
+  "component": "marketing/Campaigns.vue",
+  "order": 20
+}

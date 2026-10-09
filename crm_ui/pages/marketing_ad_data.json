@@ -1,0 +1,8 @@
+{
+  "label": "Ad & Organic Data",
+  "icon": "plug",
+  "route": "Ad Data",
+  "path": "/ad-data",
+  "component": "marketing/AdData.vue",
+  "order": 23
+}

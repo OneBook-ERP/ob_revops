@@ -1,0 +1,8 @@
+{
+  "label": "Event Capture",
+  "icon": "scan-line",
+  "route": "Event Capture",
+  "path": "/event-capture",
+  "component": "marketing/EventCapture.vue",
+  "order": 22
+}

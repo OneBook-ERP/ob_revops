@@ -1,0 +1,8 @@
+{
+  "label": "Nurture",
+  "icon": "sprout",
+  "route": "Nurture",
+  "path": "/nurture",
+  "component": "marketing/Nurture.vue",
+  "order": 25
+}
