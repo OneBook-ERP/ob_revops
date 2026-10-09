@@ -1,0 +1,8 @@
+{
+  "label": "Sales Cycle",
+  "icon": "kanban",
+  "route": "Sales Cycle",
+  "path": "/sales-cycle/:deal?",
+  "component": "sales/SalesCycle.vue",
+  "order": 50
+}

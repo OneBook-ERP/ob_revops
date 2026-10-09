@@ -93,8 +93,8 @@ CRITERIA = {
 		_criterion("Organization on the deal", "Set the organization for the customer record", lambda c: bool(c.deal.organization)),
 	],
 	"Won": [
-		_criterion("Customer in ERPNext", "Retry the hand-off", lambda c: bool(c.deal.get("erpnext_customer"))),
-		_criterion("Implementation project", "Retry the hand-off", lambda c: bool(c.deal.get("won_project"))),
+		_criterion("Customer in ERPNext", "Run the hand-off", lambda c: bool(c.deal.get("erpnext_customer"))),
+		_criterion("Implementation project", "Run the hand-off", lambda c: bool(c.deal.get("won_project"))),
 		_criterion(
 			"Contract signed",
 			"Get the contract signed and tick Signed on it",

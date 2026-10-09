@@ -2,7 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_months, getdate, today
 
-from ob_revops.tests.sales_fixtures import company, make_deal, move, set_settings
+from ob_revops.tests.sales_fixtures import company, make_deal, make_user, move, set_settings
 
 
 def make_template():
@@ -91,3 +91,21 @@ class TestWonHandoff(IntegrationTestCase):
 		self.assertEqual((task.reference_doctype, task.reference_docname), ("CRM Deal", self.deal.name))
 		self.deal.save(ignore_permissions=True)
 		self.assertEqual(frappe.db.count("CRM Task", {"reference_docname": self.deal.name}), 1)
+
+	def test_editing_a_deal_won_before_the_app_does_not_hand_it_off(self):
+		frappe.db.set_value("CRM Deal", self.deal.name, "status", "Won")
+		self.deal.reload()
+		self.deal.next_step = "Send invoice"
+		self.deal.save(ignore_permissions=True)
+		self.assertFalse(frappe.db.get_value("CRM Deal", self.deal.name, "won_project"))
+
+	def test_a_salesperson_without_project_rights_can_win_a_deal(self):
+		user = make_user("closer", "Sales User")
+		frappe.db.set_value("CRM Deal", self.deal.name, "deal_owner", user)
+		frappe.share.add("CRM Deal", self.deal.name, user, read=1, write=1)
+		frappe.set_user(user)
+		try:
+			move(self.deal, "Won")
+		finally:
+			frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.get_value("CRM Deal", self.deal.name, "won_project"))

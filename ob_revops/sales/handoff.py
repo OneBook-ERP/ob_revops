@@ -21,20 +21,25 @@ from ob_revops.sales.system import as_system
 
 
 def before_save(doc, method=None):
-	"""CRM Deal validate: the numbers a win freezes."""
+	"""CRM Deal validate: the numbers a win freezes. Only on the move to Won, so
+	deals won before this app (atom has five) are not changed by a later edit."""
 	if status_type("CRM Deal Status", doc.status) != "Won":
 		return
+	doc.commission_amount = commission(doc)
+	if not doc.has_value_changed("status"):
+		return
+	doc.mrr_at_win = flt(doc.hosting_mrr)
 	if not doc.get("hosting_start") and flt(doc.hosting_mrr):
 		doc.hosting_start = doc.closed_date or today()
 	if doc.get("hosting_start") and not doc.get("renewal_date"):
 		doc.renewal_date = add_months(doc.hosting_start, setting("hosting_term_months"))
-	if doc.has_value_changed("status") or not flt(doc.get("mrr_at_win")):
-		doc.mrr_at_win = flt(doc.hosting_mrr)
-	doc.commission_amount = commission(doc)
 
 
 def after_save(doc, method=None):
-	"""CRM Deal on_update."""
+	"""CRM Deal on_update, on the move to Won or Lost. Earlier closes are left
+	alone; the Sales Cycle page's "Retry hand-off" runs it by hand."""
+	if not doc.has_value_changed("status"):
+		return
 	kind = status_type("CRM Deal Status", doc.status)
 	if kind == "Won" and not (doc.get("won_project") and doc.get("contract")):
 		hand_off(doc.name)
