@@ -40,6 +40,13 @@ class TestAdSpendDaily(SpendCase):
 		row = spend.upsert_spend({"date": "2026-10-07", "platform": "Google Ads", "platform_campaign_id": "c1", "spend": 500})
 		self.assertEqual(frappe.db.get_value("Ad Spend Daily", row, ["currency", "spend_inr"]), ("INR", 500))
 
+	def test_an_inr_amount_given_with_the_row_is_kept_until_the_spend_changes(self):
+		doc = frappe.get_doc({"doctype": "Ad Spend Daily", "date": "2026-10-07", "platform": "Meta Ads", "platform_campaign_id": "given", "spend": 100, "currency": "INR", "spend_inr": 8300}).insert()
+		self.assertEqual(doc.spend_inr, 8300)
+		doc.spend = 200
+		doc.save()
+		self.assertEqual(doc.spend_inr, 200)
+
 	def test_a_missing_rate_is_an_error_not_a_zero(self):
 		for name in ("XTS",):
 			if not frappe.db.exists("Currency", name):

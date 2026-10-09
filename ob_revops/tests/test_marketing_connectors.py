@@ -258,3 +258,16 @@ class TestScheduling(ConnectorCase):
 		sync.save_integration("Meta Ads", {"account_id": "2", "access_token": ""})
 		doc = frappe.get_doc("RevOps Integration", "Meta Ads")
 		self.assertEqual((doc.account_id, doc.get_password("access_token")), ("2", "keep-me"))
+
+
+class TestApolloCampaignPush(ConnectorCase):
+	def test_a_campaigns_leads_with_email_are_pushed(self):
+		integration("Apollo", api_key="apollo-key", account_id="mailbox-1")
+		name = f"Push {unique()}"
+		frappe.get_doc({"doctype": "UTM Campaign", "__newname": name}).insert()
+		frappe.get_doc({"doctype": "CRM Lead", "first_name": "A", "email": f"a-{unique()}@example.com", "source": "ABM", "campaign": name}).insert()
+		frappe.get_doc({"doctype": "CRM Lead", "first_name": "B", "mobile_no": "9876509876", "source": "ABM", "campaign": name}).insert()
+		fake = FakePlatform([("POST", "/contacts", "apollo_contact.json"), ("POST", "/add_contact_ids", "apollo_add_to_sequence.json")])
+		with fake.patch():
+			result = apollo.push_campaign_to_sequence(name, "seq-1")
+		self.assertEqual((result["added"], len(result["skipped"])), (1, 1))

@@ -129,6 +129,8 @@ def get_options():
 		"statuses": CAMPAIGN_STATUSES,
 		"channels": frappe.get_all("CRM Lead Source", fields=["name", "channel_group"], order_by="channel_group asc, name asc"),
 		"offers": frappe.get_all("Lead Offer", filters={"disabled": 0}, pluck="name", order_by="name asc"),
+		"campaigns": frappe.get_list("UTM Campaign", pluck="name", order_by="modified desc", limit=500),
+		"users": frappe.get_all("User", filters={"enabled": 1, "user_type": "System User"}, fields=["name", "full_name"], order_by="full_name asc", limit=500),
 	}
 
 

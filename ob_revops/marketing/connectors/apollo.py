@@ -211,3 +211,10 @@ def import_replies(apollo, start, end):
 		if page >= cint(pagination.get("total_pages")):
 			return count
 		page += 1
+
+
+@frappe.whitelist(methods=["POST"])
+def push_campaign_to_sequence(campaign, sequence_id):
+	"""Every lead in a campaign (a list import, usually) into an Apollo sequence."""
+	leads = frappe.get_list("CRM Lead", filters={"campaign": campaign}, pluck="name", limit=1000)
+	return push_to_sequence(leads, sequence_id)

@@ -85,3 +85,12 @@ class TestContent(CampaignCase):
 		self.lead(heard_about_us="youtube video ")
 		answers = {r["answer"]: r["leads"] for r in content.content_leads()["self_reported"]}
 		self.assertGreaterEqual(answers.get("youtube video", 0), 2)
+
+
+class TestCampaignOptions(CampaignCase):
+	def test_options_offer_statuses_channels_offers_campaigns_and_users(self):
+		options = campaigns.get_options()
+		self.assertEqual(options["statuses"], ["Planned", "Live", "Paused", "Done"])
+		self.assertIn("Process Audit", options["offers"])
+		self.assertIn(self.name, options["campaigns"])
+		self.assertIn("Administrator", [u["name"] for u in options["users"]])

@@ -132,3 +132,22 @@ class TestTemplates(NurtureCase):
 		lead.save()
 		names = [t["name"] for t in nurture.templates_for(lead.name)["email"]]
 		self.assertIn(self.template, names)
+
+
+class TestNurtureAdmin(NurtureCase):
+	def test_setup_lists_sequences_with_their_enrolment_counts(self):
+		lead = self.lead()
+		self.to_nurture(lead)
+		row = next(s for s in nurture.get_setup()["sequences"] if s["name"] == self.sequence.name)
+		self.assertEqual(row["active"], 1)
+		self.assertEqual(len(row["steps"]), 2)
+
+	def test_saving_a_sequence_replaces_its_steps(self):
+		nurture.save_sequence({"sequence_name": self.sequence.name, "lead_status": "Nurture", "offer": "", "enabled": 1, "steps": [{"day": 1, "channel": "Email", "email_template": self.template}]}, name=self.sequence.name)
+		doc = frappe.get_doc("Nurture Sequence", self.sequence.name)
+		self.assertEqual([(s.day, s.channel) for s in doc.steps], [(1, "Email")])
+		self.assertFalse(doc.offer)
+
+	def test_an_email_template_can_be_tagged_with_offer_and_stage(self):
+		name = nurture.save_email_template({"name": f"Tagged {unique()}", "subject": "Hi", "response": "Body", "offer": "Free Trial", "lead_status": "Nurture"})
+		self.assertEqual(frappe.db.get_value("Email Template", name, ["offer", "lead_status", "reference_doctype"]), ("Free Trial", "Nurture", "CRM Lead"))

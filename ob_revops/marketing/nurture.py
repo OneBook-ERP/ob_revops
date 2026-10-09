@@ -190,3 +190,87 @@ def templates_for(lead):
 		"email": sorted((t for t in email if fits(t)), key=rank, reverse=True),
 		"whatsapp": sorted((t for t in whatsapp if fits(t)), key=rank, reverse=True),
 	}
+
+
+# --- the Nurture page --------------------------------------------------------
+
+
+@frappe.whitelist()
+def get_setup():
+	"""Sequences with their steps and enrolment counts, and the templates steps can use."""
+	frappe.has_permission("Nurture Sequence", "read", throw=True)
+	counts = {}
+	for row in frappe.db.sql("select sequence, status, count(*) as n from `tabNurture Enrollment` group by sequence, status", as_dict=True):
+		counts.setdefault(row.sequence, {})[row.status] = row.n
+	sequences = []
+	for name in frappe.get_all("Nurture Sequence", order_by="creation asc", pluck="name"):
+		doc = frappe.get_doc("Nurture Sequence", name)
+		sequences.append(
+			{
+				"name": doc.name,
+				"sequence_name": doc.sequence_name,
+				"enabled": doc.enabled,
+				"lead_status": doc.lead_status,
+				"offer": doc.offer,
+				"steps": [{"day": s.day, "channel": s.channel, "email_template": s.email_template, "whatsapp_template": s.whatsapp_template} for s in doc.steps],
+				"active": counts.get(name, {}).get("Active", 0),
+				"completed": counts.get(name, {}).get("Completed", 0),
+				"stopped": counts.get(name, {}).get("Stopped", 0),
+			}
+		)
+	return {
+		"sequences": sequences,
+		"email_templates": frappe.get_all("Email Template", fields=["name", "subject", "offer", "lead_status"], order_by="name asc"),
+		"whatsapp_templates": frappe.get_all("WhatsApp Follow-up Template", fields=["name", "message", "offer", "lead_status"], order_by="name asc"),
+		"statuses": frappe.get_all("CRM Lead Status", pluck="name", order_by="position asc"),
+		"offers": frappe.get_all("Lead Offer", filters={"disabled": 0}, pluck="name", order_by="name asc"),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_sequence(values, name=None):
+	values = frappe.parse_json(values) if isinstance(values, str) else dict(values)
+	doc = frappe.get_doc("Nurture Sequence", name) if name else frappe.new_doc("Nurture Sequence")
+	if not name:
+		doc.sequence_name = values.get("sequence_name")
+	for field in ("enabled", "lead_status", "offer"):
+		if field in values:
+			doc.set(field, values[field] or (0 if field == "enabled" else None))
+	if "steps" in values:
+		doc.set("steps", [])
+		for step in values["steps"] or []:
+			doc.append("steps", {key: step.get(key) for key in ("day", "channel", "email_template", "whatsapp_template")})
+	doc.save()
+	return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def save_email_template(values, name=None):
+	"""CRM's own Email Template, tagged with the offer and stage it is written for."""
+	values = frappe.parse_json(values) if isinstance(values, str) else dict(values)
+	doc = frappe.get_doc("Email Template", name) if name else frappe.new_doc("Email Template")
+	if not name:
+		doc.name = values.get("name")
+		doc.set("__newname", values.get("name"))
+	for field in ("subject", "response", "offer", "lead_status"):
+		if field in values:
+			doc.set(field, values[field] or None)
+	# CRM's template picker shows enabled templates for its doctype.
+	doc.reference_doctype = "CRM Lead"
+	if doc.meta.has_field("enabled") and not name:
+		doc.enabled = 1
+	doc.save()
+	return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def save_whatsapp_template(values, name=None):
+	values = frappe.parse_json(values) if isinstance(values, str) else dict(values)
+	doc = frappe.get_doc("WhatsApp Follow-up Template", name) if name else frappe.new_doc("WhatsApp Follow-up Template")
+	if not name:
+		doc.template_name = values.get("template_name")
+	for field in ("message", "offer", "lead_status"):
+		if field in values:
+			doc.set(field, values[field] or None)
+	doc.save()
+	return doc.name
