@@ -60,6 +60,15 @@ panel hides the field, `frappe.client.get` blanks it, list queries drop the colu
 a doctype has Custom DocPerms Frappe ignores its JSON perms — change them in
 `permissions.py`.
 
+**Six areas, one app.** Marketing, tasks, marketing cycle, sales cycle,
+insights and foundations each live in `ob_revops/<area>/` with their own
+`fields/<area>.py`, `hook_parts/<area>.py`, tests `test_<area>_*.py`, CRM pages
+`crm_ui/pages/*.json` and Vue under `crm_ui/src/revops/<area>/`. Who owns which
+doctype/field is fixed in `docs/CONTRACTS.md`; the feature list and status is
+`docs/ROADMAP.md`; platform credentials `docs/API_ACCESS.md`; the atom install
+`docs/ROLLOUT.md`. Run bench/node/yarn/git through `tools/locked` when more than
+one session works on the bench.
+
 **Settings live on CRM's own `FCRM Settings`, in a "RevOps" tab** — the user
 asked for that over a separate settings doctype. They are edited in Desk
 (`/app/fcrm-settings`): CRM's `/crm` settings modal is a hardcoded Vue menu
