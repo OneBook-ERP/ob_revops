@@ -66,3 +66,6 @@ docstring-code-format = true
 
 [tool.bench.frappe-dependencies]
 frappe = ">=16.0.0,<17.0.0"
+
+crm = ">=16.0.0,<17.0.0"
+ob_projects = ">=16.0.0,<17.0.0"
