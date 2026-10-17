@@ -2,7 +2,6 @@ import frappe
 from frappe.utils import add_days, add_to_date, get_datetime, getdate, now_datetime, today
 
 from ob_revops.tasks.manager import get_queue
-from ob_revops.tasks.team import get_team_view
 from ob_revops.tasks.week import get_week, week_start
 from ob_revops.tests.test_my_day import MyDayCase, make_salesperson
 
@@ -39,23 +38,6 @@ class TestWeek(MyDayCase):
 		self.assertEqual(len(week["days"]), 7)
 		self.assertEqual(days[str(add_days(monday, 1))]["booked_minutes"], 120)
 		self.assertEqual([t["title"] for t in days[str(add_days(monday, 2))]["tasks"]], ["Wednesday call"])
-
-
-class TestTeamView(MyDayCase):
-	def test_team_day_shows_booked_time_against_capacity_and_crm_load(self):
-		# A Monday, so the day has capacity whatever today is.
-		monday = week_start(today())
-		block(self.user, monday)
-		crm_task(self.user, add_to_date(now_datetime(), hours=-5))
-		view = get_team_view(monday)
-		me = next(person for person in view["people"] if person["user"] == self.user)
-		self.assertEqual(me["days"][0]["booked_minutes"], 120)
-		self.assertGreater(me["days"][0]["capacity_minutes"], 0)
-		self.assertEqual(me["crm_overdue"], 1)
-
-	def test_team_week_spans_seven_days(self):
-		view = get_team_view(week_start(today()), days=7)
-		self.assertEqual(len(view["dates"]), 7)
 
 
 class TestManagerQueue(MyDayCase):

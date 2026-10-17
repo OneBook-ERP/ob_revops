@@ -12,10 +12,10 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, now_datetime, today
 
+from ob_revops.foundations.roles import ANY_MANAGER, require_role
 from ob_revops.marketing import touch as touch_rules
 
 LIST_SOURCE = "List Import"
-MANAGER_ROLES = ("System Manager", "Sales Manager", "Marketing Manager")
 # Header (lower-cased, spaces and punctuation dropped) -> CRM Lead field.
 HEADER_ALIASES = {
 	"first_name": ("firstname", "first", "givenname"),
@@ -205,8 +205,7 @@ def find_duplicates(limit=200):
 def merge_leads(primary, duplicates):
 	"""Keep `primary`: fill its empty fields from the duplicates, then merge each
 	duplicate into it so notes, tasks, comments and deals follow."""
-	if not set(MANAGER_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("Only managers can merge leads."), frappe.PermissionError)
+	require_role(ANY_MANAGER, _("Only managers can merge leads."))
 	duplicates = frappe.parse_json(duplicates) if isinstance(duplicates, str) else duplicates
 	duplicates = [name for name in duplicates or [] if name and name != primary]
 	if not duplicates:

@@ -97,7 +97,8 @@ SOURCES = [
 ]
 
 # Sources CRM's sync writes under a name of its own: source -> (channel, offer).
-SOURCE_ALIASES = {"Facebook": ("Meta Ads", "Meta Lead Form")}
+# CRM's own forms stamp "Web Form"; one without our campaign is honestly unattributed.
+SOURCE_ALIASES = {"Facebook": ("Meta Ads", "Meta Lead Form"), "Web Form": ("Unattributed", "Contact Form")}
 
 # (name, intent the offer signals)
 OFFERS = [

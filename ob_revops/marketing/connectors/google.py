@@ -6,6 +6,7 @@ customers/{id}:uploadClickConversions), GA4 Data API v1beta runReport, Search
 Console searchanalytics.query, YouTube Analytics v2 reports.query.
 """
 
+import hmac
 from datetime import datetime
 from urllib.parse import quote
 
@@ -128,7 +129,7 @@ def receive_lead_form(payload):
 
 	integration = frappe.get_doc("RevOps Integration", "Google Ads") if frappe.db.exists("RevOps Integration", "Google Ads") else None
 	expected = secret(integration, "webhook_key", required=False) if integration else None
-	if not expected or cstr(payload.get("google_key")) != expected:
+	if not expected or not hmac.compare_digest(cstr(payload.get("google_key")), expected):
 		frappe.throw(_("Unknown webhook key."), frappe.AuthenticationError)
 	if payload.get("is_test"):
 		return {"lead": None, "test": True}

@@ -4,6 +4,8 @@ Lead and Deal get consent and the platform lead id under identical names, so CRM
 lead -> deal conversion carries them across like the attribution fields.
 """
 
+import frappe
+
 CAMPAIGN_STATUSES = ["Planned", "Live", "Paused", "Done"]
 CONTENT_CHANNELS = ["Blog", "YouTube", "Instagram", "LinkedIn", "Newsletter", "Webinar", "Other"]
 
@@ -64,13 +66,6 @@ def get_custom_fields():
 			[
 				{"fieldname": "capture_section", "fieldtype": "Section Break", "label": "Lead Capture"},
 				{
-					"fieldname": "whatsapp_number",
-					"fieldtype": "Data",
-					"label": "WhatsApp number for click-to-chat",
-					"description": "Country code and number, digits only (919876543210).",
-				},
-				{"fieldname": "capture_col", "fieldtype": "Column Break"},
-				{
 					"fieldname": "consent_wording",
 					"fieldtype": "Small Text",
 					"label": "Consent wording on forms",
@@ -89,6 +84,13 @@ def get_custom_fields():
 				"read_only": 1,
 				"insert_after": "import_batch",
 			},
+			{
+				"fieldname": "capture_notes",
+				"fieldtype": "Small Text",
+				"label": "Notes From the Form",
+				"description": "Filled on a CRM form (an event stall); saved as a note on the lead.",
+				"insert_after": "enriched_on",
+			},
 		],
 		"CRM Deal": _consent("competitor"),
 		# CRM's Facebook sync knows the form, not our campaign; the form carries it.
@@ -99,6 +101,16 @@ def get_custom_fields():
 			],
 			"form_name",
 		),
+		# CRM's forms (Settings > Forms) are Web Forms; ours say which campaign they serve.
+		"Web Form": _chain(
+			[
+				{"fieldname": "revops_section", "fieldtype": "Section Break", "label": "RevOps"},
+				{"fieldname": "revops_campaign", "fieldtype": "Link", "label": "Campaign", "options": "UTM Campaign"},
+				{"fieldname": "revops_offer", "fieldtype": "Link", "label": "Offer", "options": "Lead Offer"},
+			],
+			"doc_type",
+		),
+		**_onechat_fields(),
 		"Email Template": _chain(
 			[
 				{"fieldname": "offer", "fieldtype": "Link", "label": "Offer", "options": "Lead Offer"},
@@ -128,4 +140,19 @@ def get_custom_fields():
 			],
 			"checklist_items",
 		),
+	}
+
+
+def _onechat_fields():
+	"""onechat's tracked chat links carry the campaign a WhatsApp chat came from."""
+	if not frappe.db.exists("DocType", "OneChat Chat Link"):
+		return {}
+	return {
+		"OneChat Chat Link": _chain(
+			[
+				{"fieldname": "campaign", "fieldtype": "Link", "label": "Campaign", "options": "UTM Campaign"},
+				{"fieldname": "offer", "fieldtype": "Link", "label": "Offer", "options": "Lead Offer"},
+			],
+			"label",
+		)
 	}

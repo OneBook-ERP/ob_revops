@@ -99,7 +99,9 @@ class TestGoogleOfflineConversions(ConversionCase):
 class TestMetaAndLinkedIn(ConversionCase):
 	def test_won_deal_goes_to_meta_capi_with_the_meta_lead_id_and_value(self):
 		integration("Meta Ads", property_id="dataset-1", access_token="tok", conversion_actions="Won=Purchase")
-		lead = self.lead(marketing_consent=1, facebook_lead_id="1234567890123", source="Meta Ads", offer="Process Audit")
+		# Unique per run: facebook_lead_id is a unique column and test data stays between runs.
+		meta_lead_id = int("9" + str(int(frappe.generate_hash(length=10), 16))[-12:])
+		lead = self.lead(marketing_consent=1, facebook_lead_id=str(meta_lead_id), source="Meta Ads", offer="Process Audit")
 		organization = f"Conv Org {unique()}"
 		frappe.get_doc({"doctype": "CRM Organization", "organization_name": organization}).insert()
 		deal = frappe.get_doc(
@@ -112,7 +114,7 @@ class TestMetaAndLinkedIn(ConversionCase):
 		data = fake.calls[0]["json"]["data"][0]
 		self.assertEqual(data["event_name"], "Purchase")
 		self.assertEqual(data["action_source"], "system_generated")
-		self.assertEqual(data["user_data"]["lead_id"], 1234567890123)
+		self.assertEqual(data["user_data"]["lead_id"], meta_lead_id)
 		self.assertEqual(data["custom_data"]["value"], 420000)
 		self.assertEqual(data["custom_data"]["event_source"], "crm")
 

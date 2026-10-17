@@ -3,7 +3,7 @@
 		<LayoutHeader>
 			<template #left-header>
 				<div class="flex items-baseline gap-2">
-					<span class="text-lg font-medium text-ink-gray-9">Content</span>
+					<PageTabs :tabs="MARKETING_TABS" label="Marketing" />
 					<span v-if="tab === 'Calendar'" class="text-sm text-ink-gray-5">{{ monthLabel }}</span>
 				</div>
 			</template>
@@ -112,6 +112,8 @@
 import { computed, ref } from 'vue'
 import { Button, Dialog, FormControl } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import PageTabs from '../components/PageTabs.vue'
+import { MARKETING_TABS } from '../components/tabs'
 import { call } from '../api'
 import { useQuery } from '../useQuery'
 import SimpleTable from './SimpleTable.vue'

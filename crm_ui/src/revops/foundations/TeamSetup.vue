@@ -1,6 +1,6 @@
 <template>
 	<div class="flex h-full flex-col overflow-hidden">
-		<LayoutHeader>
+		<PageHeader>
 			<template #left-header>
 				<div class="flex items-baseline gap-2">
 					<span class="text-lg font-medium text-ink-gray-9">Team Setup</span>
@@ -10,7 +10,7 @@
 			<template #right-header>
 				<Button label="Refresh" :loading="team.loading" @click="team.reload()" />
 			</template>
-		</LayoutHeader>
+		</PageHeader>
 
 		<div class="min-h-0 flex-1 overflow-y-auto p-5">
 			<p v-if="team.error" class="rounded-md border border-outline-red-2 bg-surface-red-1 p-4 text-base text-ink-red-4">
@@ -80,7 +80,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { Badge, Button, toast } from 'frappe-ui'
-import LayoutHeader from '@/components/LayoutHeader.vue'
+import PageHeader from '../components/PageHeader.vue'
 import { call } from '@/revops/api'
 import { useQuery } from '@/revops/useQuery'
 

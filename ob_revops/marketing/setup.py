@@ -1,4 +1,5 @@
-"""Marketing's part of migrate: put its fields on CRM's forms.
+"""Marketing's part of migrate: put its fields on CRM's forms and make the
+starter nurture flows (switched off) when missing.
 
 CRM's /crm draws forms from CRM Fields Layout records, not the doctype, so
 "How they heard about us" and the consent box stay invisible until a layout names
@@ -19,7 +20,10 @@ LAYOUT_FIELDS = {
 
 
 def after_migrate():
+	from ob_revops.marketing.flows import ensure_nurture_flows
+
 	ensure_layouts()
+	ensure_nurture_flows()
 
 
 def ensure_layouts():

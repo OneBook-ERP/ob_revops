@@ -14,10 +14,10 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import add_days, cint, get_datetime, get_time, get_url, getdate, now_datetime, today
 
-from ob_revops.sales.notify import notify
 from ob_revops.sales.settings import setting
 from ob_revops.sales.stages import advance_to
 from ob_revops.sales.system import as_system
+from ob_revops.tasks.notify import notify
 
 BOOKABLE = ("CRM Deal", "CRM Lead")
 OWNER_FIELD = {"CRM Deal": "deal_owner", "CRM Lead": "lead_owner"}

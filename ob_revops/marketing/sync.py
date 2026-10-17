@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, cstr, getdate, now_datetime, today
 
+from ob_revops.foundations.roles import MARKETING_MANAGERS, require_role
 from ob_revops.marketing.connectors import apollo, google, linkedin, meta
 
 # platform -> {job: (function, schedule)}
@@ -23,7 +24,6 @@ JOBS = {
 	"Instagram": {"organic": (meta.sync_instagram, "daily")},
 	"LinkedIn Page": {"organic": (linkedin.sync_page, "daily")},
 }
-MANAGER_ROLES = ("System Manager", "Marketing Manager")
 
 
 def run(platform, job, start=None, end=None):
@@ -74,8 +74,7 @@ SETTING_FIELDS = ("enabled", "account_id", "property_id", "login_customer_id", "
 
 
 def _assert_manager():
-	if not set(MANAGER_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("Only marketing managers can manage integrations."), frappe.PermissionError)
+	require_role(MARKETING_MANAGERS, _("Only marketing managers can manage integrations."))
 
 
 @frappe.whitelist()

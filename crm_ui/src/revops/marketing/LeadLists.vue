@@ -2,7 +2,7 @@
 	<div class="flex h-full flex-col overflow-hidden">
 		<LayoutHeader>
 			<template #left-header>
-				<span class="text-lg font-medium text-ink-gray-9">Lead Lists</span>
+				<PageTabs :tabs="MARKETING_TABS" label="Marketing" />
 			</template>
 			<template #right-header>
 				<div class="flex gap-1" role="tablist" aria-label="Section">
@@ -91,6 +91,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Button, FormControl } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import PageTabs from '../components/PageTabs.vue'
+import { MARKETING_TABS } from '../components/tabs'
 import { call, get } from '../api'
 import { useQuery } from '../useQuery'
 import SimpleTable from './SimpleTable.vue'

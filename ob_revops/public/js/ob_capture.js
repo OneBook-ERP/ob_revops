@@ -12,8 +12,7 @@
  *   named first_name, last_name, email, mobile_no, organization, job_title,
  *   website, heard_about_us, message, consent (checkbox). A hidden input named
  *   "nickname" is the bot trap; leave it empty and hidden.
- * - Links or buttons with data-ob-whatsapp open WhatsApp with a reference that
- *   ties the chat back to this visit.
+ * - WhatsApp buttons use onechat's tracked chat links; each link names its campaign.
  *
  * The CRM site needs onebook.app in site_config "allow_cors".
  */
@@ -122,28 +121,9 @@
 			})
 	}
 
-	function onWhatsApp(event) {
-		event.preventDefault()
-		var target = event.currentTarget
-		// Open the window inside the click so pop-up blockers allow it.
-		var win = window.open('', '_blank')
-		post('whatsapp_click', { touch: last, page: location.href })
-			.then(function (result) {
-				if (win) win.location = result.url
-				else location.href = result.url
-			})
-			.catch(function () {
-				var fallback = target.getAttribute('href')
-				if (fallback && win) win.location = fallback
-			})
-	}
-
 	function bind() {
 		document.querySelectorAll('form[data-ob-offer]').forEach(function (form) {
 			form.addEventListener('submit', onSubmit)
-		})
-		document.querySelectorAll('[data-ob-whatsapp]').forEach(function (el) {
-			el.addEventListener('click', onWhatsApp)
 		})
 	}
 

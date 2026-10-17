@@ -4,5 +4,6 @@
   "route": "Lead Lists",
   "path": "/lead-lists",
   "component": "marketing/LeadLists.vue",
-  "order": 21
+  "order": 21,
+  "sidebar": false
 }

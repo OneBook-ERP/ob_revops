@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, add_months, flt, get_datetime, getdate, today
 
+from ob_revops.marketing.onechat_bridge import link_chats_to_customer
 from ob_revops.rules import status_type
 from ob_revops.sales.customer import ensure_customer
 from ob_revops.sales.proposal import company
@@ -67,6 +68,7 @@ def hand_off(deal_name):
 		project = deal.won_project or _project(deal, customer)
 		contract = deal.contract or _contract(deal, customer, project)
 	frappe.db.set_value("CRM Deal", deal_name, {"won_project": project, "contract": contract})
+	link_chats_to_customer(deal_name, customer)
 	return {"customer": customer, "project": project, "contract": contract}
 
 

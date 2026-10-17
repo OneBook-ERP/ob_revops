@@ -1,5 +1,6 @@
 """Internal marketing and sales-ops work: ob_projects Tasks on Internal projects,
-shown as a board inside CRM and linked to the UTM Campaign they serve.
+linked to the UTM Campaign they serve. The board is ob_projects' own; CRM shows a
+campaign's tasks on its Campaigns page and adds new ones from there.
 
 Tasks are created and moved through ob_projects' own endpoints, so its rules
 (assignment, the short Internal flow, the cycle log) apply unchanged. A task's
@@ -20,51 +21,18 @@ from ob_projects.api.tasks import quick_add_task, update_task
 from ob_revops.tasks.constants import INTERNAL_PROJECTS, MARKETING_TASK_TYPES, TASK_NO_COPY_FIELDS
 
 CAMPAIGN = "UTM Campaign"
-TODO_STATUSES = ("Created", "Assigned")
-# Done work stays on the board this long, so the week's wins are visible.
-DONE_DAYS = 14
 FREQUENCIES = ("Daily", "Weekly", "Monthly", "Quarterly")
-COLUMNS = [("todo", "To do"), ("doing", "In progress"), ("done", "Done")]
 
 
 @frappe.whitelist()
-def get_board(campaign=None, owner=None, status=None, project=None, task_type=None):
+def get_task_options():
+	"""What the campaign's "Add task" dialog offers; the board itself is ob_projects'."""
 	assert_internal()
-	projects = internal_projects()
-	scope = [["project", "in", [p.name for p in projects] or [""]]]
-	if project:
-		scope.append(["project", "=", project])
-	if campaign:
-		scope += [["context_doctype", "=", CAMPAIGN], ["context_record", "=", campaign]]
-	if task_type:
-		scope.append(["task_type", "=", task_type])
-	if owner:
-		scope.append(["name", "in", _tasks_of(owner) or [""]])
-
-	open_cards = get_task_cards(
-		scope + [["cycle_status", "not in", DONE_STATUSES]], order_by="exp_end_date asc", limit=500
-	)
-	done_cards = get_task_cards(
-		scope + [["cycle_status", "in", DONE_STATUSES], ["modified", ">=", add_days(today(), -DONE_DAYS)]],
-		order_by="modified desc",
-		limit=200,
-	)
-	grouped = {
-		"todo": [card for card in open_cards if card.cycle_status in TODO_STATUSES],
-		"doing": [card for card in open_cards if card.cycle_status not in TODO_STATUSES],
-		"done": done_cards,
-	}
 	return {
-		"columns": [
-			{"key": key, "label": label, "tasks": grouped[key] if not status or status == key else []}
-			for key, label in COLUMNS
-		],
-		"options": {
-			"projects": [{"value": p.name, "label": p.project_name} for p in projects],
-			"campaigns": _campaigns(),
-			"owners": [{"value": person["user"], "label": person["full_name"]} for person in team_members()],
-			"task_types": frappe.get_all("Task Type", pluck="name", order_by="name asc"),
-		},
+		"projects": [{"value": p.name, "label": p.project_name} for p in internal_projects()],
+		"campaigns": _campaigns(),
+		"owners": [{"value": person["user"], "label": person["full_name"]} for person in team_members()],
+		"task_types": frappe.get_all("Task Type", pluck="name", order_by="name asc"),
 	}
 
 
@@ -203,19 +171,6 @@ def ensure_repeatable_tasks():
 				validate_fields_for_doctype=False,
 			)
 	frappe.clear_cache(doctype="Task")
-
-
-def _tasks_of(user):
-	"""Tasks a person is on, including finished ones (closing a task closes its ToDos)."""
-	return list(
-		set(
-			frappe.get_all(
-				"ToDo",
-				filters={"reference_type": "Task", "allocated_to": user, "status": ["!=", "Cancelled"]},
-				pluck="reference_name",
-			)
-		)
-	)
 
 
 def _campaigns():

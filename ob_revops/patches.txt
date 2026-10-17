@@ -6,3 +6,4 @@
 # Patches added in this section will be executed after doctypes are migrated
 ob_revops.patches.apply_revops_model
 ob_revops.patches.set_my_day_settings
+ob_revops.patches.drop_nurture_engine

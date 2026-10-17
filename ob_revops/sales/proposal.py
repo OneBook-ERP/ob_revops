@@ -7,9 +7,9 @@ from frappe.utils import flt, now_datetime, today
 
 from ob_revops.sales.customer import ensure_customer
 from ob_revops.sales.items import sales_items
-from ob_revops.sales.notify import notify
 from ob_revops.sales.settings import setting
 from ob_revops.sales.stages import advance_to
+from ob_revops.tasks.notify import notify
 
 GATED_STAGES = ("Ready to Close", "Won")
 BLOCKING = ("Pending", "Rejected")

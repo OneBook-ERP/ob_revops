@@ -8,7 +8,6 @@ from ob_revops.tasks.marketing import (
 	campaign_tasks,
 	create_task,
 	ensure_marketing_setup,
-	get_board,
 	make_recurring,
 )
 from ob_revops.tests.test_my_day import company, make_salesperson
@@ -68,36 +67,6 @@ class TestBoard(MarketingCase):
 		task = frappe.get_doc("Task", card["name"])
 		self.assertEqual((task.context_doctype, task.context_record, task.task_type), ("UTM Campaign", launch, "Content"))
 		self.assertEqual([row["name"] for row in campaign_tasks(launch)], [task.name])
-
-	def test_board_filters_by_campaign(self):
-		mine, other = campaign(), campaign()
-		wanted = self.as_marketer(create_task, "For this campaign", self.project, campaign=mine)
-		unwanted = self.as_marketer(create_task, "For another", self.project, campaign=other)
-		board = self.as_marketer(get_board, campaign=mine)
-		names = self.column(board, "todo")
-		self.assertIn(wanted["name"], names)
-		self.assertNotIn(unwanted["name"], names)
-
-	def test_board_filters_by_owner(self):
-		someone_else = make_salesperson(frappe.generate_hash(length=6))
-		mine = self.as_marketer(create_task, "Mine", self.project, assignee=self.marketer)
-		theirs = self.as_marketer(create_task, "Theirs", self.project, assignee=someone_else)
-		names = self.column(self.as_marketer(get_board, owner=self.marketer), "todo")
-		self.assertIn(mine["name"], names)
-		self.assertNotIn(theirs["name"], names)
-
-	def test_board_shows_only_internal_projects(self):
-		client_project = frappe.get_doc(
-			doctype="Project", project_name=f"Client {frappe.generate_hash(length=4)}", company=company(), engagement="Client Project"
-		).insert(ignore_permissions=True)
-		task = frappe.get_doc(doctype="Task", subject="Client work", project=client_project.name).insert(ignore_permissions=True)
-		board = self.as_marketer(get_board)
-		self.assertNotIn(task.name, self.column(board, "todo"))
-
-	def test_status_filter_keeps_one_column(self):
-		self.as_marketer(create_task, "Anything", self.project)
-		board = self.as_marketer(get_board, status="done")
-		self.assertEqual(self.column(board, "todo"), [])
 
 	def test_tasks_only_go_on_internal_projects(self):
 		client_project = frappe.get_doc(

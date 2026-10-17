@@ -71,9 +71,30 @@ one session works on the bench.
 
 **Settings live on CRM's own `FCRM Settings`, in a "RevOps" tab** — the user
 asked for that over a separate settings doctype. They are edited in Desk
-(`/app/fcrm-settings`): CRM's `/crm` settings modal is a hardcoded Vue menu
-(`crm/frontend/src/components/Settings/Settings.vue`) with no extension point,
-and we do not edit `apps/crm`.
+(`/app/fcrm-settings`). CRM's `/crm` settings modal is a hardcoded Vue menu with
+no extension point, so our panes reach it only through anchored edits in
+`crm_ui/build.mjs` (see Native first below); `apps/crm` itself is never edited.
+
+**Native first (decided 2026-10-17).** Before building, use what CRM, ob_projects
+and onechat already do; ob_revops adds only the RevOps layer on top:
+- Forms are CRM Forms. A Web Form carries `revops_campaign`/`revops_offer`;
+  `marketing/web_forms.py` sets channel, campaign, offer, owner (staff at a stall),
+  consent and a duplicate flag. onebook.app keeps its own designed forms posting to
+  `marketing.capture.submit_lead` (option B), touch data from `ob_capture.js`.
+- Nurture and timed follow-ups are CRM Workflow Automations. `marketing/flows.py`
+  seeds the starter flows switched off; flows are edited by System Managers only,
+  because a flow can run scripts and call webhooks. onechat used to ship its own
+  `Automation Flow` doctype, which replaced Frappe's on sync and broke the engine;
+  onechat's is now `OneChat Flow` (patch `onechat.patches.rename_flow_doctype`).
+  Seeding skips while `Automation Flow` is not Frappe's (module Automation).
+- WhatsApp is onechat. `marketing/onechat_bridge.py` copies a chat link's campaign
+  and offer onto the lead, raises CRM's "prospect replied" event for WhatsApp, and
+  on a win links the deal's chats to our customer so onechat's own win hand-off
+  doesn't make a second, Individual customer. The win hand-off is ob_revops'.
+- Internal work and its board, team schedule: ob_projects. Lead routing: CRM
+  Assignment Rules.
+- CRM's Settings modal has a RevOps group (Ad & Organic Data, Team Setup), added by
+  `build.mjs` from `crm_ui/pages/*.json` with `"settings": true`.
 
 **`apply_model` runs once per site, from two places.** The patch covers sites
 that already had the app; `after_install` covers fresh installs, because Frappe

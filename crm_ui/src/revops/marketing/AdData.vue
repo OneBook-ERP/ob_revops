@@ -1,6 +1,6 @@
 <template>
 	<div class="flex h-full flex-col overflow-hidden">
-		<LayoutHeader>
+		<PageHeader>
 			<template #left-header>
 				<span class="text-lg font-medium text-ink-gray-9">Ad & Organic Data</span>
 			</template>
@@ -9,7 +9,7 @@
 					<Button v-for="t in TABS" :key="t" role="tab" :aria-selected="tab === t" :variant="tab === t ? 'subtle' : 'ghost'" :label="t" @click="tab = t" />
 				</div>
 			</template>
-		</LayoutHeader>
+		</PageHeader>
 
 		<div class="min-h-0 flex-1 overflow-auto p-5">
 			<!-- CSV import -->
@@ -106,7 +106,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { Badge, Button, FormControl } from 'frappe-ui'
-import LayoutHeader from '@/components/LayoutHeader.vue'
+import PageHeader from '../components/PageHeader.vue'
 import { call } from '../api'
 import { useQuery } from '../useQuery'
 import SimpleTable from './SimpleTable.vue'
