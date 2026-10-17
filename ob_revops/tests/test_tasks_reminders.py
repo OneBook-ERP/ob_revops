@@ -5,8 +5,7 @@ import frappe
 from frappe.utils import add_to_date, now_datetime, today
 
 from ob_revops.tasks.reminders import digest_for, send_morning_digest, send_overdue_alerts
-from ob_revops.tasks.speed_to_lead import alert_untouched_leads
-from ob_revops.tests.test_tasks_outcomes import TasksCase, make_rep
+from ob_revops.tests.test_tasks_outcomes import TasksCase
 
 
 def notifications(user, **filters):
@@ -95,50 +94,3 @@ class TestMorningDigest(RemindersCase):
 		send_morning_digest(at_eight)
 		self.assertFalse(self.emails_to(self.rep))
 		frappe.cache.delete_value(f"ob_revops:digest:{today()}")
-
-
-class TestSpeedToLead(RemindersCase):
-	def setUp(self):
-		super().setUp()
-		self.manager = make_rep("mgr")
-		frappe.get_doc("User", self.manager).add_roles("Sales Manager")
-
-	def inbound_lead(self, minutes_ago=30, **values):
-		lead = self.lead(source="Google Ads", offer="Demo Request", **values)
-		frappe.db.set_value("CRM Lead", lead.name, "creation", add_to_date(now_datetime(), minutes=-minutes_ago))
-		return lead
-
-	def test_an_untouched_inbound_lead_alerts_owner_and_manager_once(self):
-		lead = self.inbound_lead()
-		alert_untouched_leads()
-		alert_untouched_leads()
-		self.assertEqual(len(notifications(self.rep, reference_name=lead.name, type="Automation")), 1)
-		self.assertEqual(len(notifications(self.manager, reference_name=lead.name, type="Automation")), 1)
-
-	def test_a_lead_younger_than_the_window_is_left_alone(self):
-		lead = self.inbound_lead(minutes_ago=5)
-		alert_untouched_leads()
-		self.assertFalse(notifications(self.rep, reference_name=lead.name, type="Automation"))
-
-	def test_a_called_lead_is_touched(self):
-		lead = self.inbound_lead()
-		frappe.get_doc(
-			doctype="FCRM Note", title="Spoke", reference_doctype="CRM Lead", reference_docname=lead.name
-		).insert(ignore_permissions=True)
-		alert_untouched_leads()
-		self.assertFalse(notifications(self.rep, reference_name=lead.name, type="Automation"))
-
-	def test_outbound_leads_are_not_timed(self):
-		lead = self.lead()
-		frappe.db.set_value("CRM Lead", lead.name, "creation", add_to_date(now_datetime(), minutes=-30))
-		alert_untouched_leads()
-		self.assertFalse(notifications(self.rep, reference_name=lead.name, type="Automation"))
-
-	def test_the_sales_hierarchy_manager_is_preferred(self):
-		boss = make_rep("boss")
-		boss_node = frappe.get_doc(doctype="CRM Sales Hierarchy", user=boss, is_group=1).insert(ignore_permissions=True)
-		frappe.get_doc(doctype="CRM Sales Hierarchy", user=self.rep, reports_to=boss_node.name).insert(ignore_permissions=True)
-		lead = self.inbound_lead()
-		alert_untouched_leads()
-		self.assertTrue(notifications(boss, reference_name=lead.name, type="Automation"))
-		self.assertFalse(notifications(self.manager, reference_name=lead.name, type="Automation"))

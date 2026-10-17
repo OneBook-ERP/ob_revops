@@ -80,10 +80,20 @@ and onechat already do; ob_revops adds only the RevOps layer on top:
 - Forms are CRM Forms. A Web Form carries `revops_campaign`/`revops_offer`;
   `marketing/web_forms.py` sets channel, campaign, offer, owner (staff at a stall),
   consent and a duplicate flag. onebook.app keeps its own designed forms posting to
-  `marketing.capture.submit_lead` (option B), touch data from `ob_capture.js`.
-- Nurture and timed follow-ups are CRM Workflow Automations. `marketing/flows.py`
-  seeds the starter flows switched off; flows are edited by System Managers only,
-  because a flow can run scripts and call webhooks. onechat used to ship its own
+  `marketing.capture.submit_lead` (option B), touch data from `ob_capture.js`;
+  it answers the same whether or not the person is already a lead.
+- Nurture and timed follow-ups are CRM Workflow Automations, seeded by
+  `foundations/flows.py` when missing and never overwritten: Nurture (switched off,
+  they email customers), Speed to lead, Win back lost deals, Overdue Nurture
+  revisit (switched on, run as Administrator because web leads are made by Guest).
+  Flow conditions see only the record, never the database, so "touched" reads
+  `first_responded_on` and `last_attempt_on`. Flows are edited by System Managers
+  only, because a flow can run scripts and call webhooks. Tests trial-run them
+  (`frappe.automation_engine.api.trial_run`).
+  Kept in code on purpose: the MQL hand-off SLA (it owns Met/Breached state the
+  queue and Insights read), renewal tasks (a date trigger misses renewals entered
+  inside the notice window), re-engaging untouched leads (activity across four
+  tables) and campaign pacing alerts (computed metrics). onechat used to ship its own
   `Automation Flow` doctype, which replaced Frappe's on sync and broke the engine;
   onechat's is now `OneChat Flow` (patch `onechat.patches.rename_flow_doctype`).
   Seeding skips while `Automation Flow` is not Frappe's (module Automation).

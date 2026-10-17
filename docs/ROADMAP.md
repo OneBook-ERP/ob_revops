@@ -64,7 +64,7 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 ### 1.7 Nurture
 - ✅ Nurture stage with a revisit date (auto +30 days)
 - ✅ Email templates per offer and stage (CRM's own Email Templates)
-- ✅ Nurture sequences as CRM Workflow Automations: email, wait for a reply, WhatsApp follow-up, stop on reply by email or WhatsApp. Seeded switched off (`marketing/flows.py`); enable in Settings > Workflow Automations
+- ✅ Nurture sequences as CRM Workflow Automations: email, wait for a reply, WhatsApp follow-up, stop on reply by email or WhatsApp. Seeded switched off (`foundations/flows.py`); enable in Settings > Workflow Automations
 - 📋 WhatsApp step through a Meta-approved onechat template (today a task for the owner)
 - 📋 Re-engagement: leads untouched for N days back into My Day
 
@@ -102,7 +102,7 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 ### 2.4 Team and manager views
 - ✅ Team day/week: ob_projects' `/team` (not duplicated in CRM)
 - ✅ Assignment rules: CRM's Settings > Assignment Rules (a switched-off default rule is seeded)
-- 📋 Speed-to-lead alert: new inbound lead untouched after X minutes → owner and manager notified
+- ✅ Speed-to-lead: CRM workflow automation, inbound lead untouched 15 minutes → owner and Sales Managers notified and emailed
 - 📋 Manager queue: overdue tasks, stalled deals, leads without next step, by rep
 
 ### 2.5 Meetings and calls
@@ -140,7 +140,7 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 | Proposal Sent | Implementation fee + hosting MRR + AMC | ✅ value split · 📋 ERPNext Quotation from the deal |
 | Negotiation → Ready to Close | Discount approval, contract | 📋 discount approval · 📋 contract / e-sign |
 | Won | Customer, project, hosting start | ✅ CRM → ERPNext Customer (built in, switched off) · 📋 auto-create the implementation project in ob_projects |
-| Lost | Reason and competitor recorded | ✅ lost reasons · ✅ competitor field · 📋 win-back reminder in 90 days |
+| Lost | Reason and competitor recorded | ✅ lost reasons · ✅ competitor field · ✅ win-back task in 90 days (workflow automation) |
 | Stalled | Parked with a follow-up date | ✅ auto follow-up date · ✅ shows in My Day |
 
 After the sale:

@@ -62,7 +62,6 @@ SETTING_DEFAULTS = {
 	"send_morning_digest": 1,
 	"digest_hour": 8,
 	"send_overdue_alerts": 1,
-	"speed_to_lead_minutes": 15,
 	"stalled_after_days": 14,
 	"meeting_minutes": 30,
 	"meeting_notes_template": DEFAULT_MEETING_NOTES,

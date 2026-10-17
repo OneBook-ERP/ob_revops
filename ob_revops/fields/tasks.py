@@ -44,17 +44,6 @@ def get_custom_fields():
 				"insert_after": "status",
 			},
 		],
-		"CRM Lead": [
-			{
-				"fieldname": "speed_alerted_on",
-				"fieldtype": "Datetime",
-				"label": "Speed-to-Lead Alert Sent On",
-				"insert_after": "revisit_on",
-				"read_only": 1,
-				"hidden": 1,
-				"no_copy": 1,
-			},
-		],
 		# Frappe only offers Auto Repeat on a doctype that has this field.
 		"Task": [
 			{
@@ -84,13 +73,6 @@ def get_custom_fields():
 					"default": "1",
 				},
 				{"fieldname": "tasks_col", "fieldtype": "Column Break"},
-				{
-					"fieldname": "speed_to_lead_minutes",
-					"fieldtype": "Int",
-					"label": "Speed-to-lead: alert when a new inbound lead is untouched after (minutes)",
-					"default": "15",
-					"description": "0 switches the alert off. The owner and their manager are told.",
-				},
 				{"fieldname": "stalled_after_days", "fieldtype": "Int", "label": "Manager queue: open deal stalled after (days without change)", "default": "14"},
 				{"fieldname": "meeting_minutes", "fieldtype": "Int", "label": "Meetings and demos last (minutes)", "default": "30"},
 				{

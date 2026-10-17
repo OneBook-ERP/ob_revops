@@ -93,7 +93,6 @@ def _settings_fields():
 		{"fieldname": "sales_cycle_section", "fieldtype": "Section Break", "label": "Sales Cycle"},
 		{"fieldname": "max_contact_attempts", "fieldtype": "Int", "label": "Suggest Unresponsive after attempts", "default": "5"},
 		{"fieldname": "discount_approval_threshold", "fieldtype": "Percent", "label": "Discounts above this need Sales Manager approval", "default": "10"},
-		{"fieldname": "winback_days", "fieldtype": "Int", "label": "Win-back reminder after a loss (days)", "default": "90"},
 		{"fieldname": "hosting_term_months", "fieldtype": "Int", "label": "Hosting term (months)", "default": "12"},
 		{"fieldname": "renewal_notice_days", "fieldtype": "Int", "label": "Renewal task before renewal (days)", "default": "30"},
 		{

@@ -1,6 +1,6 @@
 """Reference marketing work for `ob_revops.demo`: campaign plans, marketing
 tasks, content pieces, event leads and ad spend. Nurture flows come from migrate
-(`marketing.flows`), switched off.
+(`foundations.flows`), switched off.
 
 Everything is made through the app's own paths (create_task, save_content,
 create_inbound_lead, the launch checklist), so the pages show what real use

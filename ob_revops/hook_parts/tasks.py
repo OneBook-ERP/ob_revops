@@ -19,7 +19,6 @@ after_migrate = "ob_revops.tasks.setup.after_migrate"
 
 scheduler_events = {
 	"cron": {
-		"*/5 * * * *": ["ob_revops.tasks.speed_to_lead.alert_untouched_leads"],
 		"*/15 * * * *": ["ob_revops.tasks.reminders.send_overdue_alerts"],
 	},
 	# The digest checks the configured hour itself, so the hour stays a setting.

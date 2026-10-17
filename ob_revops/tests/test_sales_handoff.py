@@ -1,6 +1,6 @@
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, add_months, getdate, today
+from frappe.utils import add_months, getdate, today
 
 from ob_revops.tests.sales_fixtures import company, make_deal, make_user, move, set_settings
 
@@ -80,17 +80,6 @@ class TestWonHandoff(IntegrationTestCase):
 		self.assertEqual(deal.commission_rate, 10)
 		move(deal, "Won")
 		self.assertEqual(frappe.db.get_value("CRM Deal", deal.name, "commission_amount"), 20000)
-
-	def test_lost_books_a_win_back_task_for_the_owner(self):
-		set_settings(winback_days=90)
-		move(self.deal, "Lost", lost_reason="Pricing")
-		self.deal.reload()
-		task = frappe.get_doc("CRM Task", self.deal.winback_task)
-		self.assertEqual(task.assigned_to, self.deal.deal_owner)
-		self.assertEqual(getdate(task.due_date), getdate(add_days(today(), 90)))
-		self.assertEqual((task.reference_doctype, task.reference_docname), ("CRM Deal", self.deal.name))
-		self.deal.save(ignore_permissions=True)
-		self.assertEqual(frappe.db.count("CRM Task", {"reference_docname": self.deal.name}), 1)
 
 	def test_editing_a_deal_won_before_the_app_does_not_hand_it_off(self):
 		frappe.db.set_value("CRM Deal", self.deal.name, "status", "Won")

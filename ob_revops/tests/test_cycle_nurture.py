@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, today
 
-from ob_revops.cycle.nurture import flag_overdue_nurture, flag_untouched_leads, get_nurture_queue
+from ob_revops.cycle.nurture import flag_untouched_leads, get_nurture_queue
 from ob_revops.tests.cycle_fixtures import crm_notifications, make_lead, make_user
 
 OWNER = "cycle.nurture@example.com"
@@ -61,9 +61,7 @@ class TestReengagement(IntegrationTestCase):
 		self.assertEqual(getdate(frappe.db.get_value("CRM Lead", lead.name, "revisit_on")), getdate(planned))
 		self.assertFalse(crm_notifications(OWNER, lead.name))
 
-	def test_a_nurture_lead_past_its_revisit_is_flagged_to_its_owner(self):
+	def test_a_nurture_lead_past_its_revisit_is_in_the_queue(self):
 		lead = make_lead(lead_owner=OWNER, status="Nurture", revisit_on=add_days(today(), -3))
-		flag_overdue_nurture()
-		self.assertTrue(crm_notifications(OWNER, lead.name))
 		queue = get_nurture_queue()
 		self.assertIn(lead.name, {row["name"] for row in queue["overdue_nurture"]})
