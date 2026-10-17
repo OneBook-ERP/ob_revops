@@ -18,7 +18,8 @@ class TestConnect(IntegrationTestCase):
 		self.assertIn("https://www.googleapis.com/auth/adwords", app.get_scopes())
 		self.assertIn("https://www.googleapis.com/auth/analytics.readonly", app.get_scopes())
 		self.assertEqual(app.get_query_params(), {"access_type": "offline", "prompt": "consent"})
-		self.assertTrue(app.redirect_uri.endswith(app.name))
+		self.assertEqual(app.redirect_uri, oauth.redirect_uri("Google"))
+		self.assertTrue(app.redirect_uri.endswith(".callback/revops-google"), app.redirect_uri)
 
 	def test_connect_sends_the_person_to_googles_consent_page(self):
 		oauth.save_client("Google", "google-client", "google-secret")

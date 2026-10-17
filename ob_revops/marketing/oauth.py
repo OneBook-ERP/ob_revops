@@ -64,6 +64,16 @@ def app_name(provider):
 	return frappe.db.get_value(APP, {"provider_name": f"RevOps {provider}"})
 
 
+def record_name(provider):
+	"""Fixed, so the redirect URI (it ends with the record name) is known before the
+	record exists and can be registered with Google or LinkedIn in advance."""
+	return f"revops-{frappe.scrub(provider).replace('_', '-')}"
+
+
+def redirect_uri(provider):
+	return f"{frappe.utils.get_url()}/api/method/frappe.integrations.doctype.connected_app.connected_app.callback/{record_name(provider)}"
+
+
 def token(integration):
 	"""The connecting person's current access token, refreshed by Frappe when stale."""
 	provider = provider_of(integration.platform)
@@ -99,7 +109,7 @@ def status(provider):
 		"provider": provider,
 		"platforms": list(PROVIDERS[provider]["platforms"]),
 		"has_client": bool(app and frappe.db.get_value(APP, app, "client_id")),
-		"redirect_uri": frappe.db.get_value(APP, app, "redirect_uri") if app else None,
+		"redirect_uri": frappe.db.get_value(APP, app, "redirect_uri") if app else redirect_uri(provider),
 		"connected_by": connected.connected_by if connected else None,
 		"connected_on": connected.connected_on if connected else None,
 		"reconnect_by": reconnect_by,
@@ -126,6 +136,10 @@ def save_client(provider, client_id, client_secret=None):
 		app.client_secret = client_secret.strip()
 	app.set("scopes", [{"scope": scope} for scope in spec["scopes"]])
 	app.set("query_parameters", [{"key": key, "value": value} for key, value in spec["query"].items()])
+	if app.is_new():
+		# Named up front: Connected App works out its redirect URI from the name in validate.
+		app.name = record_name(provider)
+		app.flags.name_set = True
 	app.save(ignore_permissions=True)
 	return status(provider)
 
