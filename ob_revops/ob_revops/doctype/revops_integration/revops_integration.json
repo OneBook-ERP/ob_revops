@@ -14,6 +14,8 @@
   "sync_days",
   "column_break_1",
   "last_synced_at",
+  "connected_by",
+  "connected_on",
   "conversion_actions",
   "credentials_section",
   "api_key",
@@ -85,6 +87,20 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "connected_by",
+   "fieldtype": "Link",
+   "label": "Connected By",
+   "options": "User",
+   "read_only": 1,
+   "description": "Whose sign-in (Google, LinkedIn) the syncs use. Connect in CRM Settings > RevOps."
+  },
+  {
+   "fieldname": "connected_on",
+   "fieldtype": "Datetime",
+   "label": "Connected On",
+   "read_only": 1
+  },
+  {
    "fieldname": "conversion_actions",
    "fieldtype": "Small Text",
    "label": "Conversion Events",
@@ -139,7 +155,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-08 12:00:00.000000",
+ "modified": "2026-10-17 20:42:39.091479",
  "modified_by": "Administrator",
  "module": "OB RevOps",
  "name": "RevOps Integration",

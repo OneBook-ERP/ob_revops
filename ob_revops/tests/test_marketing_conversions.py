@@ -6,7 +6,7 @@ from frappe.tests import IntegrationTestCase
 from ob_revops.marketing import conversions
 from ob_revops.tests.marketing_fakes import FakePlatform, integration
 
-GOOGLE = {"client_id": "c", "client_secret": "s", "refresh_token": "r", "developer_token": "d", "account_id": "1234567890"}
+GOOGLE = {"connected_token": "ya29.test-token", "developer_token": "d", "account_id": "1234567890"}
 
 
 def sha(text):
@@ -119,7 +119,7 @@ class TestMetaAndLinkedIn(ConversionCase):
 		self.assertEqual(data["custom_data"]["event_source"], "crm")
 
 	def test_linkedin_conversion_carries_the_click_id_and_hashed_email(self):
-		integration("LinkedIn Ads", access_token="tok", conversion_actions="Qualified=987")
+		integration("LinkedIn Ads", connected_token="tok", conversion_actions="Qualified=987")
 		lead = self.lead(marketing_consent=1, li_fat_id="li-uuid-1", source="LinkedIn Ads", offer="Process Audit")
 		fake = FakePlatform([("POST", "/rest/conversionEvents", lambda url, params, body: {})])
 		with fake.patch():
@@ -130,7 +130,7 @@ class TestMetaAndLinkedIn(ConversionCase):
 		self.assertIn({"idType": "SHA256_EMAIL", "idValue": sha(lead.email.strip().lower())}, body["user"]["userIds"])
 
 	def test_a_lead_with_nothing_a_platform_can_match_on_is_skipped(self):
-		integration("LinkedIn Ads", access_token="tok", conversion_actions="Qualified=987")
+		integration("LinkedIn Ads", connected_token="tok", conversion_actions="Qualified=987")
 		lead = self.lead(marketing_consent=1, email=None, mobile_no="9876501234")
 		with FakePlatform([]).patch():
 			self.qualify(lead)

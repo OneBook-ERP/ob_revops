@@ -30,16 +30,5 @@ def days(start, end):
 		day += timedelta(days=1)
 
 
-def cached_token(key, fetch):
-	"""OAuth access tokens live about an hour; fetch one per hour, not per call."""
-	cache_key = f"ob_revops:token:{key}"
-	token = frappe.cache.get_value(cache_key)
-	if token:
-		return token
-	token, lifetime = fetch()
-	frappe.cache.set_value(cache_key, token, expires_in_sec=max(60, int(lifetime or 3600) - 120))
-	return token
-
-
 def digits(value):
 	return "".join(ch for ch in (value or "") if ch.isdigit())

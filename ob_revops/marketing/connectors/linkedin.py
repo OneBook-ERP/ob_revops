@@ -12,11 +12,10 @@ from urllib.parse import quote
 import frappe
 from frappe.utils import cint, cstr, flt, getdate
 
-from ob_revops.marketing import http, organic, spend
-from ob_revops.marketing.connectors import cached_token, digits, require, secret
+from ob_revops.marketing import http, oauth, organic, spend
+from ob_revops.marketing.connectors import digits, require
 
 BASE = "https://api.linkedin.com/rest"
-TOKEN_URL = "https://www.linkedin.com/oauth/v2/accessToken"
 DEFAULT_VERSION = "202609"
 PREDEFINED_FIELDS = {
 	"FIRST_NAME": "first_name",
@@ -31,24 +30,8 @@ PREDEFINED_FIELDS = {
 
 
 def access_token(integration):
-	refresh_token = secret(integration, "refresh_token", required=False)
-	if not refresh_token:
-		return secret(integration, "access_token")
-
-	def fetch():
-		response = http.request(
-			"POST",
-			TOKEN_URL,
-			data={
-				"grant_type": "refresh_token",
-				"refresh_token": refresh_token,
-				"client_id": secret(integration, "client_id"),
-				"client_secret": secret(integration, "client_secret"),
-			},
-		)
-		return response["access_token"], response.get("expires_in")
-
-	return cached_token(f"linkedin:{integration.name}", fetch)
+	"""From the person who pressed Connect (marketing.oauth); Frappe refreshes it."""
+	return oauth.token(integration)
 
 
 def headers(integration):

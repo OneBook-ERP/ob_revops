@@ -37,12 +37,34 @@ class FakePlatform:
 		return [call for call in self.calls if fragment in call["url"]]
 
 
-def integration(platform, **values):
+def integration(platform, connected_token=None, **values):
+	"""connected_token: the platform signs in through Connect (Google, LinkedIn) with this token."""
 	if frappe.db.exists("RevOps Integration", platform):
 		frappe.delete_doc("RevOps Integration", platform, force=True)
-	frappe.cache.delete_value(f"ob_revops:token:google:{platform}")
-	frappe.cache.delete_value(f"ob_revops:token:linkedin:{platform}")
-	return frappe.get_doc({"doctype": "RevOps Integration", "platform": platform, "enabled": 1, **values}).insert(ignore_permissions=True)
+	doc = frappe.get_doc({"doctype": "RevOps Integration", "platform": platform, "enabled": 1, **values}).insert(ignore_permissions=True)
+	if connected_token:
+		connect(platform, connected_token)
+	return doc
+
+
+def connect(platform, access_token="ya29.test-token"):
+	"""What a finished Connect leaves behind: the provider's Connected App, the signed-in
+	person's live Token Cache, and that person recorded on the integration."""
+	from frappe.utils import now_datetime
+
+	from ob_revops.marketing import oauth
+
+	provider = oauth.provider_of(platform)
+	oauth.save_client(provider, "test-client", "test-secret")
+	app = oauth.app_name(provider)
+	user = frappe.session.user
+	name = f"{app}-{user}"
+	if frappe.db.exists("Token Cache", name):
+		frappe.delete_doc("Token Cache", name, ignore_permissions=True)
+	cache = frappe.get_doc({"doctype": "Token Cache", "user": user, "connected_app": app})
+	cache.insert(ignore_permissions=True)
+	cache.update_data({"access_token": access_token, "refresh_token": "test-refresh", "expires_in": 3600, "token_type": "Bearer"})
+	frappe.db.set_value("RevOps Integration", platform, {"connected_by": user, "connected_on": now_datetime()})
 
 
 def ensure_rate(currency, rate, date="2026-09-30"):

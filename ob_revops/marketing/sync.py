@@ -90,7 +90,7 @@ def get_integrations():
 				"platform": platform,
 				"jobs": list(JOBS[platform]),
 				"exists": bool(doc),
-				**{field: (doc.get(field) if doc else None) for field in (*SETTING_FIELDS, "last_synced_at")},
+				**{field: (doc.get(field) if doc else None) for field in (*SETTING_FIELDS, "last_synced_at", "connected_by", "connected_on")},
 				"credentials": {field: bool(doc and doc.get(field)) for field in CREDENTIAL_FIELDS},
 				"logs": frappe.get_all(
 					"RevOps Sync Log",
