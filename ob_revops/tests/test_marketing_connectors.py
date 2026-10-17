@@ -1,5 +1,6 @@
 """Connectors against recorded platform responses. No test here reaches a platform."""
 
+from unittest.mock import patch
 from urllib.parse import unquote
 
 import frappe
@@ -98,6 +99,27 @@ class TestGoogleOrganic(ConnectorCase):
 			"Organic Metric Daily", {"platform": "GA4", "entity": "Organic Search", "metric": "sessions", "date": "2026-10-06"}, "value"
 		)
 		self.assertEqual(value, 120)
+
+	def test_a_daily_run_rereads_the_integrations_window(self):
+		integration("Search Console", property_id="sc-domain:onebook.app", **GOOGLE_OAUTH)
+		fake = FakePlatform([("POST", "searchAnalytics/query", "search_console_query.json")])
+		with fake.patch():
+			sync.run("Search Console", "organic", end="2026-10-10")
+		self.assertEqual(fake.called("searchAnalytics/query")[0]["json"]["startDate"], "2026-10-08")
+
+	def test_search_console_reads_every_page_of_rows(self):
+		integration("Search Console", property_id="sc-domain:onebook.app", **GOOGLE_OAUTH)
+
+		def answer(url, params, body):
+			if body["startRow"] == 0:
+				return {"rows": [{"keys": ["2026-10-06", f"/p{i}"], "clicks": 1} for i in range(3)]}
+			return {"rows": [{"keys": ["2026-10-06", "/last"], "clicks": 1}]}
+
+		fake = FakePlatform([("POST", "searchAnalytics/query", answer)])
+		with patch("ob_revops.marketing.connectors.google.SEARCH_CONSOLE_PAGE", 3), fake.patch():
+			sync.run("Search Console", "organic", "2026-10-06", "2026-10-06")
+		self.assertEqual(frappe.db.count("Organic Metric Daily", {"platform": "Search Console", "entity_type": "page", "entity": "/last", "metric": "clicks"}), 1)
+		self.assertEqual(len(fake.called("searchAnalytics/query")), 4)
 
 	def test_search_console_rows_keep_query_clicks_and_position(self):
 		integration("Search Console", property_id="sc-domain:onebook.app", **GOOGLE_OAUTH)

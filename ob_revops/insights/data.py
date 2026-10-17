@@ -140,16 +140,30 @@ class Reader:
 		return query.run(as_dict=True)
 
 	def organic(self):
+		"""Each metric summed per platform and breakdown (page, query, channel...)."""
 		if not self._readable("Organic Metric Daily"):
 			return None
 		metric = frappe.qb.DocType("Organic Metric Daily")
 		return (
 			frappe.qb.from_(metric)
-			.select(metric.platform, metric.metric, Sum(metric.value).as_("value"))
+			.select(metric.platform, metric.entity_type, metric.metric, Sum(metric.value).as_("value"))
 			.where(metric.date.between(self.scope.start, self.scope.end))
-			.groupby(metric.platform, metric.metric)
+			.groupby(metric.platform, metric.entity_type, metric.metric)
 			.run(as_dict=True)
 		)
+
+	def search_position(self, entity_type):
+		"""Search Console's average position, weighted by impressions like Search Console does."""
+		value = frappe.db.sql(
+			"""select sum(p.value * i.value) / nullif(sum(i.value), 0)
+			from `tabOrganic Metric Daily` p
+			join `tabOrganic Metric Daily` i on i.platform = p.platform and i.date = p.date
+				and i.entity_type = p.entity_type and i.entity = p.entity and i.metric = 'impressions'
+			where p.platform = 'Search Console' and p.metric = 'position' and p.entity_type = %s
+				and p.date between %s and %s""",
+			(entity_type, self.scope.start, self.scope.end),
+		)[0][0]
+		return round(float(value), 1) if value is not None else None
 
 	def campaigns(self, names):
 		if not names:

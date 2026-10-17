@@ -255,13 +255,15 @@ watch(
 				property_id: row.property_id || '',
 				login_customer_id: row.login_customer_id || '',
 				api_version: row.api_version || '',
+				sync_days: row.sync_days || '',
 				conversion_actions: row.conversion_actions || '',
 			}
 		}
 	},
 )
 
-const settingFields = (p) => (SETTINGS[p] || []).map(([key, label, hint]) => ({ key, label, hint }))
+const SYNC_DAYS = ['sync_days', 'Days to re-read', 'Default 3. Set 90 once and sync to backfill history.']
+const settingFields = (p) => [...(SETTINGS[p] || []), SYNC_DAYS].map(([key, label, hint]) => ({ key, label, hint }))
 const credentialFields = (p) => (CREDENTIALS[p] || []).map((key) => ({ key, label: CREDENTIAL_LABELS[key] }))
 
 function onToggle(p, event) {

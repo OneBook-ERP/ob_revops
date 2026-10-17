@@ -210,23 +210,45 @@ def sync_ga4(integration, start, end):
 # --- Search Console -----------------------------------------------------------
 
 
+# The API's largest page; a 90-day backfill by date and page easily passes 1,000 rows.
+SEARCH_CONSOLE_PAGE = 25000
+
+
 def sync_search_console(integration, start, end):
 	site = require(integration, "property_id")
 	headers = {"Authorization": f"Bearer {access_token(integration)}"}
 	count = 0
 	for dimension in ("query", "page"):
-		response = http.request(
-			"POST",
-			f"https://www.googleapis.com/webmasters/v3/sites/{quote(site, safe='')}/searchAnalytics/query",
-			json={"startDate": str(start), "endDate": str(end), "dimensions": ["date", dimension], "rowLimit": 1000, "type": "web"},
-			headers=headers,
-		)
 		rows = [
 			(row["keys"][0], dimension, row["keys"][1], {m: row.get(m, 0) for m in ("clicks", "impressions", "ctr", "position")})
-			for row in response.get("rows", [])
+			for row in _search_console_rows(site, start, end, dimension, headers)
 		]
 		count += organic.upsert_many("Search Console", rows)
 	return count
+
+
+def _search_console_rows(site, start, end, dimension, headers):
+	"""Every row, page by page: a capped request silently drops the rest."""
+	rows, start_row = [], 0
+	while True:
+		response = http.request(
+			"POST",
+			f"https://www.googleapis.com/webmasters/v3/sites/{quote(site, safe='')}/searchAnalytics/query",
+			json={
+				"startDate": str(start),
+				"endDate": str(end),
+				"dimensions": ["date", dimension],
+				"rowLimit": SEARCH_CONSOLE_PAGE,
+				"startRow": start_row,
+				"type": "web",
+			},
+			headers=headers,
+		)
+		batch = response.get("rows", [])
+		rows += batch
+		if len(batch) < SEARCH_CONSOLE_PAGE:
+			return rows
+		start_row += SEARCH_CONSOLE_PAGE
 
 
 # --- YouTube Analytics --------------------------------------------------------
