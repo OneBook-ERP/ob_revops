@@ -147,7 +147,7 @@ After the sale:
 - 📋 Onboarding hand-off to delivery (ob_projects project from template)
 - 📋 Hosting renewals and MRR tracking
 - 📋 Upsell/expansion deals (source: Existing Customer) → NRR
-- 📋 Partner and referral tracking with commission
+- ✅ Partners page: partner leads → Sales Partner (enabler, referral, sales, implementation; individual or organisation), referrals, won value and commission per partner
 
 ---
 

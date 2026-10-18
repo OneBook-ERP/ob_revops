@@ -47,10 +47,20 @@ def after_save(doc, method=None):
 
 
 def commission(doc):
-	if not flt(doc.get("commission_rate")) or not doc.get("referral_partner"):
+	"""What the referral partner earns on this win, on the partner's own payout terms
+	(an Enabler's None pays nothing); a partner without terms uses Settings' base."""
+	if not doc.get("referral_partner"):
 		return 0
-	base = flt(doc.deal_value) if setting("commission_base") == "First-Year Value" else flt(doc.implementation_fee)
-	return flt(base * flt(doc.commission_rate) / 100, 2)
+	basis = frappe.db.get_value("Sales Partner", doc.referral_partner, "payout_basis") or ""
+	if basis == "None":
+		return 0
+	if basis == "Fixed per Deal":
+		return flt(frappe.db.get_value("Sales Partner", doc.referral_partner, "payout_amount"))
+	if basis == "% of First-Year Value" or (not basis and setting("commission_base") == "First-Year Value"):
+		base = flt(doc.deal_value)
+	else:
+		base = flt(doc.implementation_fee)
+	return flt(base * flt(doc.get("commission_rate")) / 100, 2)
 
 
 @frappe.whitelist(methods=["POST"])

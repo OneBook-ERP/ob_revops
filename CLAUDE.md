@@ -101,6 +101,14 @@ and onechat already do; ob_revops adds only the RevOps layer on top:
   and offer onto the lead, raises CRM's "prospect replied" event for WhatsApp, and
   on a win links the deal's chats to our customer so onechat's own win hand-off
   doesn't make a second, Individual customer. The win hand-off is ob_revops'.
+- Partners (decided 2026-10-18): recruited as CRM Leads of type Partner
+  (`custom_lead_type`, atom's own field; made by ob_revops only where missing),
+  never converted to deals. A signed partner is ERPNext's **Sales Partner** with
+  kind, category (Enabler / Referral / Sales / Implementation), profession, status,
+  payout terms and agreement fields; "Make partner" on the Partners page creates it
+  and links it to the lead. Client leads and deals credit partners through
+  `referral_partner`; a win's commission follows the partner's payout basis
+  (`sales.handoff.commission`). Page: `sales/partners.py`, `crm_ui/src/revops/sales/Partners.vue`.
 - Internal work and its board, team schedule: ob_projects. Lead routing: CRM
   Assignment Rules.
 - CRM's Settings modal has a RevOps group (Ad & Organic Data, Team Setup), added by
