@@ -15,8 +15,12 @@ from ob_revops.marketing import touch as touch_rules
 
 RATE_LIMIT = 10
 RATE_WINDOW = 3600
-RATE_BUCKETS = ("form",)
+RATE_BUCKETS = ("form", "followup")
+FOLLOWUP_WINDOW = 3600
+FOLLOWUP_FIELDS = ("custom_company_size_meta", "custom_current_system")
 PERSON_FIELDS = ("first_name", "last_name", "email", "mobile_no", "organization", "job_title", "website", "heard_about_us")
+# atom's own lead fields the site sets; taken only where the site has them.
+FORM_DETAILS = ("custom_lead_type", "custom_form_type", "custom_cta", "custom_company_size_meta", "custom_current_system")
 # A field real visitors never see; bots fill every input they find.
 HONEYPOT = "nickname"
 DEFAULT_OFFER = "Contact Form"
@@ -29,10 +33,50 @@ DEFAULT_OFFER = "Contact Form"
 def submit_lead(**data):
 	"""Endpoint for onebook.app forms (see public/js/ob_capture.js). The answer is the
 	same whether or not we already know the person, so the form can't be used to
-	look up who is a lead."""
+	look up who is a lead. `followup` lets a multi-step form add its later answers
+	with `add_followup`."""
 	data.pop("cmd", None)
-	create_from_form(data, ip=frappe.local.request_ip)
+	result = create_from_form(data, ip=frappe.local.request_ip)
+	return {"received": True, "followup": make_followup_token(result.get("lead"))}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def add_followup(token, message=None, **details):
+	"""A multi-step form's later answers: noted on the lead, and the ICP inputs filled
+	where still empty. One use per token; the answer never says whether it matched."""
+	check_rate(frappe.local.request_ip, "followup")
+	key = _followup_key(token)
+	lead = frappe.cache.get_value(key)
+	frappe.cache.delete_value(key)
+	if lead and frappe.db.exists("CRM Lead", lead):
+		fill_followup(lead, message, details)
 	return {"received": True}
+
+
+def make_followup_token(lead):
+	"""Issued for every submission, matched or not, so the answer looks the same."""
+	token = frappe.generate_hash(length=32)
+	if lead:
+		frappe.cache.set_value(_followup_key(token), lead, expires_in_sec=FOLLOWUP_WINDOW)
+	return token
+
+
+def fill_followup(lead, message, details):
+	meta = frappe.get_meta("CRM Lead")
+	fields = [field for field in FOLLOWUP_FIELDS if meta.has_field(field) and cstr(details.get(field)).strip()]
+	current = frappe.db.get_value("CRM Lead", lead, fields, as_dict=True) if fields else {}
+	empty = {field: cstr(details[field]).strip()[:140] for field in fields if not current.get(field)}
+	if empty:
+		frappe.db.set_value("CRM Lead", lead, empty)
+	if cstr(message).strip():
+		frappe.get_doc("CRM Lead", lead).add_comment(
+			"Comment", _("Form follow-up: {0}").format(frappe.utils.escape_html(cstr(message)[:4000]))
+		)
+
+
+def _followup_key(token):
+	# set_value and get_value add the site prefix themselves.
+	return f"ob_revops:capture:followup:{cstr(token)[:64]}"
 
 
 def create_from_form(data, ip):
@@ -48,7 +92,23 @@ def create_from_form(data, ip):
 		offer=offer,
 		consent=(cint(data.get("consent")), data.get("consent_text")),
 		message=data.get("message"),
+		extra=form_details(data),
 	)
+
+
+def form_details(data):
+	"""A select value outside the field's options is dropped, not refused: the lead
+	still gets in."""
+	meta = frappe.get_meta("CRM Lead")
+	details = {}
+	for fieldname in FORM_DETAILS:
+		field, value = meta.get_field(fieldname), cstr(data.get(fieldname)).strip()[:140]
+		if not field or not value:
+			continue
+		if field.fieldtype == "Select" and value not in (field.options or "").split("\n"):
+			continue
+		details[fieldname] = value
+	return details
 
 
 def _person(data):

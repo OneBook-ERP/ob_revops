@@ -10,6 +10,8 @@ import json
 
 import frappe
 
+from ob_revops.setup import add_fields
+
 # layout -> [(field, anchor it goes after)]
 LAYOUT_FIELDS = {
 	"CRM Lead-Side Panel": [("heard_about_us", "campaign"), ("marketing_consent", "heard_about_us")],
@@ -33,26 +35,3 @@ def ensure_layouts():
 			continue
 		if add_fields(layout, wanted):
 			frappe.db.set_value("CRM Fields Layout", name, "layout", json.dumps(layout))
-
-
-def add_fields(layout, wanted):
-	"""Insert each missing field after its anchor; returns whether anything changed."""
-	columns = [
-		column
-		for item in layout
-		for section in item.get("sections", [item])
-		for column in section.get("columns", [])
-	]
-	present = {field for column in columns for field in column.get("fields", [])}
-	changed = False
-	for fieldname, anchor in wanted:
-		if fieldname in present:
-			continue
-		column = next((c for c in columns if anchor in c.get("fields", [])), None)
-		if column is None:
-			continue
-		fields = column["fields"]
-		fields.insert(fields.index(anchor) + 1, fieldname)
-		present.add(fieldname)
-		changed = True
-	return changed

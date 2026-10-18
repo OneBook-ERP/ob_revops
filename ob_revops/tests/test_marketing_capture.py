@@ -70,8 +70,32 @@ class TestWebsiteCapture(IntegrationTestCase):
 		email = unique_email()
 		first = capture.submit_lead(first_name="Ravi", email=email)
 		again = capture.submit_lead(first_name="Ravi", email=email)
-		self.assertEqual(first, again)
+		self.assertEqual(first.keys(), again.keys())
+		self.assertEqual(len(first["followup"]), len(again["followup"]))
 		self.assertNotIn("lead", again)
+
+	def test_a_follow_up_lands_on_the_lead_once(self):
+		frappe.local.request_ip = "test-ip"
+		email = unique_email()
+		token = capture.submit_lead(first_name="Kavya", email=email)["followup"]
+		lead = frappe.db.get_value("CRM Lead", {"email": email})
+		self.assertEqual(capture.add_followup(token, message="Team 25, on Tally"), {"received": True})
+		capture.add_followup(token, message="replayed")
+		comments = frappe.get_all("Comment", filters={"reference_name": lead, "comment_type": "Comment"}, pluck="content")
+		self.assertEqual(sum("Team 25, on Tally" in c for c in comments), 1)
+		self.assertFalse(any("replayed" in c for c in comments))
+
+	def test_a_bot_gets_a_token_that_matches_nothing(self):
+		frappe.local.request_ip = "test-ip"
+		answer = capture.submit_lead(first_name="Bot", email=unique_email(), nickname="x")
+		self.assertTrue(answer["followup"])
+		self.assertEqual(capture.add_followup(answer["followup"], message="spam"), {"received": True})
+
+	def test_the_sites_own_lead_fields_are_kept_and_unknown_options_dropped(self):
+		partner = self.submit(first_name="Meena", email=unique_email(), custom_lead_type="Partner")
+		odd = self.submit(first_name="Arun", email=unique_email(), custom_lead_type="Vendor")
+		self.assertEqual(frappe.db.get_value("CRM Lead", partner["lead"], "custom_lead_type"), "Partner")
+		self.assertNotEqual(frappe.db.get_value("CRM Lead", odd["lead"], "custom_lead_type"), "Vendor")
 
 	def test_form_lead_gets_channel_offer_campaign_and_both_touches(self):
 		campaign = self.campaign("cap-audit-q4")
