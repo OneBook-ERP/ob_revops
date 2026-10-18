@@ -2,6 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from ob_revops.marketing import capture, touch
+from ob_revops.sales import partners
 
 
 def unique_email():
@@ -28,7 +29,8 @@ class TestTouchRules(IntegrationTestCase):
 
 	def test_without_utm_the_referrer_decides(self):
 		self.assertEqual(touch.channel_for({"referrer": "https://www.google.com/"}), "Website - Search")
-		self.assertEqual(touch.channel_for({"referrer": ""}), "Website - Direct")
+		self.assertEqual(touch.channel_for({"referrer": "", "landing_page": "https://onebook.app/"}), "Website - Direct")
+		self.assertEqual(touch.channel_for({}), "Website - Unattributed")
 		self.assertEqual(touch.channel_for({"referrer": "https://someblog.example/post"}), "Website - Unattributed")
 
 	def test_fbclid_alone_is_not_taken_as_paid(self):
@@ -64,6 +66,64 @@ class TestWebsiteCapture(IntegrationTestCase):
 
 	def submit(self, **values):
 		return capture.create_from_form(dict(values), ip="test-ip")
+
+	def test_the_endpoint_answers_the_same_for_a_known_person(self):
+		frappe.local.request_ip = "test-ip"
+		email = unique_email()
+		first = capture.submit_lead(first_name="Ravi", email=email)
+		again = capture.submit_lead(first_name="Ravi", email=email)
+		self.assertEqual(first.keys(), again.keys())
+		self.assertEqual(len(first["followup"]), len(again["followup"]))
+		self.assertNotIn("lead", again)
+
+	def test_a_partners_referral_code_credits_the_partner(self):
+		frappe.set_user("Administrator")
+		code = f"partner-{frappe.generate_hash(length=5)}"
+		partner = partners.save_partner({"partner_name": f"Acme {code}"})
+		frappe.db.set_value("Sales Partner", partner, "referral_code", code)
+		frappe.set_user("Guest")
+		known = self.submit(first_name="Ref", email=unique_email(), touch={"utm_source": code, "utm_medium": "referral", "landing_page": "https://onebook.app/"})
+		unknown = self.submit(first_name="Ref", email=unique_email(), touch={"utm_source": "partner-nobody", "utm_medium": "referral", "landing_page": "https://onebook.app/"})
+		self.assertEqual(frappe.db.get_value("CRM Lead", known["lead"], ["source", "referral_partner"]), ("Sales Partner", partner))
+		self.assertEqual(frappe.db.get_value("CRM Lead", unknown["lead"], ["source", "referral_partner"]), ("Website - Unattributed", None))
+
+	def test_a_follow_up_lands_on_the_lead_once(self):
+		frappe.local.request_ip = "test-ip"
+		email = unique_email()
+		token = capture.submit_lead(first_name="Kavya", email=email)["followup"]
+		lead = frappe.db.get_value("CRM Lead", {"email": email})
+		self.assertEqual(capture.add_followup(token, message="Team 25, on Tally"), {"received": True})
+		capture.add_followup(token, message="replayed")
+		comments = frappe.get_all("Comment", filters={"reference_name": lead, "comment_type": "Comment"}, pluck="content")
+		self.assertEqual(sum("Team 25, on Tally" in c for c in comments), 1)
+		self.assertFalse(any("replayed" in c for c in comments))
+
+	def test_website_answers_map_onto_crms_own_fields_only_where_they_fit(self):
+		exact = self.submit(first_name="Divya", email=unique_email(), custom_company_size_meta="21-50", industry="Trading")
+		straddling = self.submit(first_name="Gopal", email=unique_email(), custom_company_size_meta="5-20", industry="Other")
+		self.assertEqual(frappe.db.get_value("CRM Lead", exact["lead"], ["no_of_employees", "industry"]), ("11-50", "Retail & Wholesale"))
+		# "1-10" is Frappe's implicit first option, not a mapped answer.
+		self.assertEqual(frappe.db.get_value("CRM Lead", straddling["lead"], ["no_of_employees", "industry"]), ("1-10", None))
+
+	def test_a_follow_up_fills_the_fit_inputs_that_are_still_empty(self):
+		frappe.local.request_ip = "test-ip"
+		email = unique_email()
+		token = capture.submit_lead(first_name="Lakshmi", email=email, industry="Education")["followup"]
+		capture.add_followup(token, custom_company_size_meta="21-50", industry="Healthcare")
+		lead = frappe.db.get_value("CRM Lead", {"email": email}, ["no_of_employees", "industry"])
+		self.assertEqual(lead, ("11-50", "Education"))
+
+	def test_a_bot_gets_a_token_that_matches_nothing(self):
+		frappe.local.request_ip = "test-ip"
+		answer = capture.submit_lead(first_name="Bot", email=unique_email(), nickname="x")
+		self.assertTrue(answer["followup"])
+		self.assertEqual(capture.add_followup(answer["followup"], message="spam"), {"received": True})
+
+	def test_the_sites_own_lead_fields_are_kept_and_unknown_options_dropped(self):
+		partner = self.submit(first_name="Meena", email=unique_email(), custom_lead_type="Partner")
+		odd = self.submit(first_name="Arun", email=unique_email(), custom_lead_type="Vendor")
+		self.assertEqual(frappe.db.get_value("CRM Lead", partner["lead"], "custom_lead_type"), "Partner")
+		self.assertNotEqual(frappe.db.get_value("CRM Lead", odd["lead"], "custom_lead_type"), "Vendor")
 
 	def test_form_lead_gets_channel_offer_campaign_and_both_touches(self):
 		campaign = self.campaign("cap-audit-q4")
@@ -138,50 +198,74 @@ class TestWebsiteCapture(IntegrationTestCase):
 			self.submit(first_name="Same", email=unique_email())
 
 
-class TestWhatsAppCapture(IntegrationTestCase):
+class TestCrmFormLead(IntegrationTestCase):
+	"""A lead from one of CRM's own forms, as CRM's form flow inserts it."""
+
 	def setUp(self):
-		frappe.set_user("Guest")
-		capture.reset_rate_limit("wa-ip")
+		from crm.api.form import ensure_form_source
+
+		frappe.set_user("Administrator")
+		ensure_form_source()  # CRM makes it when its forms are first used
+		self.campaign = "Cap Expo Pune"
+		if not frappe.db.exists("UTM Campaign", self.campaign):
+			frappe.get_doc(
+				{"doctype": "UTM Campaign", "__newname": self.campaign, "slug": "cap-expo-pune", "channel": "Exhibition / Event"}
+			).insert()
+		self.form = frappe.db.get_value("Web Form", {"title": "Cap Expo form"}) or frappe.get_doc(
+			{
+				"doctype": "Web Form",
+				"title": "Cap Expo form",
+				"route": "cap-expo-form",
+				"doc_type": "CRM Lead",
+				"revops_campaign": self.campaign,
+				"revops_offer": "Demo Request",
+				"web_form_fields": [{"fieldname": "first_name", "fieldtype": "Data", "label": "First Name"}],
+			}
+		).insert(ignore_permissions=True).name
+		frappe.flags.in_web_form = True
+		frappe.form_dict.web_form = self.form
 
 	def tearDown(self):
-		frappe.set_user("Administrator")
+		frappe.flags.in_web_form = False
+		frappe.form_dict.pop("web_form", None)
 
-	def test_click_then_message_makes_a_whatsapp_lead_with_the_click_touch(self):
-		click = capture.record_whatsapp_click(
-			{"touch": {"utm_source": "google", "utm_medium": "cpc", "gclid": "WG1"}, "page": "https://onebook.app/pricing"},
-			ip="wa-ip",
-		)
-		self.assertIn("wa.me", click["url"])
-		self.assertIn(click["ref"], click["url"])
-		frappe.set_user("Administrator")
-		mobile = unique_mobile()
-		lead = capture.lead_from_whatsapp(f"91{mobile}", f"Hi, I'd like to know more. Ref: {click['ref']}", "Suresh")
-		doc = frappe.get_doc("CRM Lead", lead)
-		self.assertEqual(doc.source, "WhatsApp")
-		self.assertEqual(doc.offer, "WhatsApp Chat")
-		self.assertEqual(doc.gclid, "WG1")
-		self.assertEqual(doc.landing_page, "https://onebook.app/pricing")
-		self.assertEqual(frappe.db.get_value("WhatsApp Click", click["ref"], "lead"), lead)
+	def submit(self, **values):
+		return frappe.get_doc({"doctype": "CRM Lead", "first_name": "Vijay", "mobile_no": unique_mobile(), **values}).insert()
 
-	def test_message_from_a_known_number_does_not_make_another_lead(self):
-		frappe.set_user("Administrator")
-		mobile = unique_mobile()
-		first = capture.lead_from_whatsapp(f"91{mobile}", "hello", "Anil")
-		second = capture.lead_from_whatsapp(f"+91 {mobile}", "hello again", "Anil")
-		self.assertEqual(first, second)
-
-
-class TestEventCapture(IntegrationTestCase):
-	def test_event_capture_files_lead_under_the_event_campaign(self):
-		frappe.set_user("Administrator")
-		name = "Cap Expo Pune"
-		if not frappe.db.exists("UTM Campaign", name):
-			frappe.get_doc({"doctype": "UTM Campaign", "__newname": name, "slug": "cap-expo-pune"}).insert()
-		result = capture.event_capture(first_name="Vijay", mobile_no=unique_mobile(), campaign=name, notes="Wants a demo next week")
-		lead = frappe.get_doc("CRM Lead", result["lead"])
+	def test_the_form_files_the_lead_under_its_event_campaign(self):
+		lead = self.submit()
+		self.assertEqual(lead.campaign, self.campaign)
 		self.assertEqual(lead.source, "Exhibition / Event")
-		self.assertEqual(lead.campaign, name)
-		self.assertEqual(lead.lead_owner, "Administrator")
+		self.assertEqual(lead.offer, "Demo Request")
+
+	def test_staff_filling_the_form_at_the_stall_own_the_lead(self):
+		self.assertEqual(self.submit().lead_owner, "Administrator")
+
+	def test_notes_from_the_form_become_a_note_on_the_lead(self):
+		lead = self.submit(capture_notes="Wants a demo next week")
+		self.assertTrue(frappe.db.exists("FCRM Note", {"reference_docname": lead.name, "title": "Met at event"}))
+
+	def test_a_known_person_is_flagged_not_refused(self):
+		mobile = unique_mobile()
+		first, second = self.submit(mobile_no=mobile), self.submit(mobile_no=mobile)
+		self.assertNotEqual(first.name, second.name)
+		self.assertTrue(frappe.db.exists("Comment", {"reference_name": first.name, "content": ["like", f"%{second.name}%"]}))
+
+	def test_a_form_without_a_campaign_is_unattributed(self):
+		frappe.db.set_value("Web Form", self.form, {"revops_campaign": None, "revops_offer": None})
+		self.addCleanup(
+			frappe.db.set_value, "Web Form", self.form, {"revops_campaign": self.campaign, "revops_offer": "Demo Request"}
+		)
+		lead = self.submit(source="Web Form")
+		self.assertEqual(lead.source, "Unattributed")
+
+
+class TestOneChatLead(IntegrationTestCase):
+	def test_a_chat_lead_without_a_tracked_link_still_gets_the_whatsapp_offer(self):
+		frappe.set_user("Administrator")
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Anil", "mobile_no": unique_mobile(), "source": "WhatsApp"}).insert()
+		self.assertEqual(lead.offer, "WhatsApp Chat")
+		self.assertFalse(lead.campaign)
 
 
 class TestMetaLeadForm(IntegrationTestCase):

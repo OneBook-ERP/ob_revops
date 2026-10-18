@@ -71,9 +71,57 @@ one session works on the bench.
 
 **Settings live on CRM's own `FCRM Settings`, in a "RevOps" tab** — the user
 asked for that over a separate settings doctype. They are edited in Desk
-(`/app/fcrm-settings`): CRM's `/crm` settings modal is a hardcoded Vue menu
-(`crm/frontend/src/components/Settings/Settings.vue`) with no extension point,
-and we do not edit `apps/crm`.
+(`/app/fcrm-settings`). CRM's `/crm` settings modal is a hardcoded Vue menu with
+no extension point, so our panes reach it only through anchored edits in
+`crm_ui/build.mjs` (see Native first below); `apps/crm` itself is never edited.
+
+**Native first (decided 2026-10-17).** Before building, use what CRM, ob_projects
+and onechat already do; ob_revops adds only the RevOps layer on top:
+- Forms are CRM Forms. A Web Form carries `revops_campaign`/`revops_offer`;
+  `marketing/web_forms.py` sets channel, campaign, offer, owner (staff at a stall),
+  consent and a duplicate flag. onebook.app keeps its own designed forms posting to
+  `marketing.capture.submit_lead` (option B), touch data from `ob_capture.js`;
+  it answers the same whether or not the person is already a lead. The Next.js
+  site proxies to it server-side (visitor IP in `X-Forwarded-For`, which Frappe
+  reads first); multi-step forms post later answers to `add_followup` with the
+  one-use token `submit_lead` returns. Wizard answers map to CRM fields only on
+  exact fits (`defaults.WEBSITE_*_MAP`); the rest stay in the comment.
+- Ad-platform feedback (`marketing/conversions.py`): MQL, Qualified, Demo and Won
+  go to Google, Meta (with fbc/fbp) and LinkedIn for consenting leads only,
+  consent rechecked at send. Campaigns optimise on MQL: Won is too rare to train
+  on. The site's own server-side Lead events are to be switched off. Test mode
+  per integration (Meta test event code, Google validate-only) marks rows Tested.
+- Nurture and timed follow-ups are CRM Workflow Automations, seeded by
+  `foundations/flows.py` when missing and never overwritten: Nurture (switched off,
+  they email customers), Speed to lead, Win back lost deals, Overdue Nurture
+  revisit (switched on, run as Administrator because web leads are made by Guest).
+  Flow conditions see only the record, never the database, so "touched" reads
+  `first_responded_on` and `last_attempt_on`. Flows are edited by System Managers
+  only, because a flow can run scripts and call webhooks. Tests trial-run them
+  (`frappe.automation_engine.api.trial_run`).
+  Kept in code on purpose: the MQL hand-off SLA (it owns Met/Breached state the
+  queue and Insights read), renewal tasks (a date trigger misses renewals entered
+  inside the notice window), re-engaging untouched leads (activity across four
+  tables) and campaign pacing alerts (computed metrics). onechat used to ship its own
+  `Automation Flow` doctype, which replaced Frappe's on sync and broke the engine;
+  onechat's is now `OneChat Flow` (patch `onechat.patches.rename_flow_doctype`).
+  Seeding skips while `Automation Flow` is not Frappe's (module Automation).
+- WhatsApp is onechat. `marketing/onechat_bridge.py` copies a chat link's campaign
+  and offer onto the lead, raises CRM's "prospect replied" event for WhatsApp, and
+  on a win links the deal's chats to our customer so onechat's own win hand-off
+  doesn't make a second, Individual customer. The win hand-off is ob_revops'.
+- Partners (decided 2026-10-18): recruited as CRM Leads of type Partner
+  (`custom_lead_type`, atom's own field; made by ob_revops only where missing),
+  never converted to deals. A signed partner is ERPNext's **Sales Partner** with
+  kind, category (Enabler / Referral / Sales / Implementation), profession, status,
+  payout terms and agreement fields; "Make partner" on the Partners page creates it
+  and links it to the lead. Client leads and deals credit partners through
+  `referral_partner`; a win's commission follows the partner's payout basis
+  (`sales.handoff.commission`). Page: `sales/partners.py`, `crm_ui/src/revops/sales/Partners.vue`.
+- Internal work and its board, team schedule: ob_projects. Lead routing: CRM
+  Assignment Rules.
+- CRM's Settings modal has a RevOps group (Ad & Organic Data, Team Setup), added by
+  `build.mjs` from `crm_ui/pages/*.json` with `"settings": true`.
 
 **`apply_model` runs once per site, from two places.** The patch covers sites
 that already had the app; `after_install` covers fresh installs, because Frappe

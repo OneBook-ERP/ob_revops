@@ -243,7 +243,71 @@ SIDE_PANEL_SECTIONS = {
 	],
 }
 
-QUICK_ENTRY_FIELDS = {"CRM Lead": ("lead_section", ["source", "offer"])}
+# The Data tab shows every field it names, so it carries the full RevOps record.
+DATA_SECTIONS = {
+	"CRM Lead": [
+		{
+			"label": "Fit & Attribution",
+			"name": "revops_section",
+			"columns": [
+				{"name": "revops_column", "fields": ["custom_lead_type", "icp_fit", "lead_temperature", "mql", "mql_on", "revisit_on"]},
+				{"name": "revops_column_2", "fields": ["offer", "campaign", "heard_about_us", "referral_partner", "referred_by_customer", "partner_record"]},
+			],
+		},
+		{
+			"label": "Contact & Consent",
+			"name": "revops_contact_section",
+			"columns": [
+				{"name": "revops_contact_column", "fields": ["contact_attempts", "last_attempt_on", "handoff_sla", "handoff_due_on", "handed_off_on"]},
+				{"name": "revops_contact_column_2", "fields": ["marketing_consent", "consent_on", "consent_text", "import_batch", "platform_lead_id"]},
+			],
+		},
+	],
+	"CRM Deal": [
+		{
+			"label": "Deal Value",
+			"name": "revops_value_section",
+			"columns": [
+				{"name": "revops_value_column", "fields": ["implementation_fee", "hosting_mrr", "support_amc"]},
+				{"name": "revops_value_column_2", "fields": ["follow_up_on", "competitor", "mrr_at_win"]},
+			],
+		},
+		{
+			"label": "Fit & Attribution",
+			"name": "revops_section",
+			"columns": [
+				{"name": "revops_column", "fields": ["icp_fit", "offer", "campaign", "heard_about_us", "marketing_consent"]},
+				{"name": "revops_column_2", "fields": ["referral_partner", "referred_by_customer", "commission_rate", "commission_amount"]},
+			],
+		},
+		{
+			"label": "Win & Renewal",
+			"name": "revops_win_section",
+			"columns": [
+				{"name": "revops_win_column", "fields": ["proposal_quotation", "discount_approval", "contract", "won_project", "expansion_of"]},
+				{"name": "revops_win_column_2", "fields": ["hosting_start", "renewal_date", "churned", "churned_on", "churn_reason"]},
+			],
+		},
+	],
+}
+
+TOUCH_SECTION = {
+	"label": "First & Last Touch",
+	"name": "revops_touch_section",
+	"columns": [
+		{"name": "revops_touch_column", "fields": ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "landing_page", "referrer"]},
+		{
+			"name": "revops_touch_column_2",
+			"fields": ["first_touch_on", "first_touch_source", "first_touch_medium", "first_touch_campaign", "first_touch_landing_page", "gclid", "fbclid", "li_fat_id", "fbc", "fbp"],
+		},
+	],
+}
+
+# Fields added to a section after it was first placed: [(field, anchor it goes after)]
+DATA_FIELDS = [("fbc", "li_fat_id"), ("fbp", "fbc")]
+
+# layout -> [(field, anchor it goes after)]
+QUICK_ENTRY_FIELDS = {"CRM Lead-Quick Entry": [("source", "lead_owner"), ("offer", "source")]}
 
 
 def ensure_layouts():
@@ -256,19 +320,62 @@ def ensure_layouts():
 		if missing:
 			_save_layout(f"{doctype}-Side Panel", layout + missing)
 
-	for doctype, (section_name, fields) in QUICK_ENTRY_FIELDS.items():
-		layout = _load_layout(f"{doctype}-Quick Entry")
-		section = next((s for s in layout or [] if s.get("name") == section_name), None)
-		if not section or not section.get("columns"):
+	for doctype, sections in DATA_SECTIONS.items():
+		name = f"{doctype}-Data Fields"
+		layout = _load_layout(name, tabbed=True)
+		if layout is None:
 			continue
-		present = {field for column in section["columns"] for field in column.get("fields", [])}
-		missing = [field for field in fields if field not in present]
-		if missing:
-			section["columns"][-1].setdefault("fields", []).extend(missing)
-			_save_layout(f"{doctype}-Quick Entry", layout)
+		added = add_sections(layout, [*sections, TOUCH_SECTION])
+		if add_fields(layout, DATA_FIELDS) or added:
+			_save_layout(name, layout)
+
+	for name, wanted in QUICK_ENTRY_FIELDS.items():
+		layout = _load_layout(name, tabbed=True)
+		if layout is not None and add_fields(layout, wanted):
+			_save_layout(name, layout)
 
 
-def _load_layout(name):
+def add_sections(layout, sections):
+	"""Append each missing section to the last tab, without fields the layout already
+	shows; returns whether anything changed."""
+	tab_sections = layout[-1]["sections"] if layout and "sections" in layout[-1] else layout
+	present = {field for column in _columns(layout) for field in column.get("fields", [])}
+	names = {section.get("name") for section in tab_sections}
+	changed = False
+	for section in sections:
+		if section["name"] in names:
+			continue
+		columns = [{**column, "fields": [f for f in column["fields"] if f not in present]} for column in section["columns"]]
+		if any(column["fields"] for column in columns):
+			tab_sections.append({**section, "opened": True, "columns": columns})
+			changed = True
+	return changed
+
+
+def add_fields(layout, wanted):
+	"""Insert each missing field after its anchor; returns whether anything changed.
+	A layout without the anchor is left alone rather than guessed at."""
+	columns = _columns(layout)
+	present = {field for column in columns for field in column.get("fields", [])}
+	changed = False
+	for fieldname, anchor in wanted:
+		if fieldname in present:
+			continue
+		column = next((c for c in columns if anchor in c.get("fields", [])), None)
+		if column is None:
+			continue
+		fields = column["fields"]
+		fields.insert(fields.index(anchor) + 1, fieldname)
+		present.add(fieldname)
+		changed = True
+	return changed
+
+
+def _columns(layout):
+	return [column for item in layout for section in item.get("sections", [item]) for column in section.get("columns", [])]
+
+
+def _load_layout(name, tabbed=False):
 	raw = frappe.db.get_value("CRM Fields Layout", name, "layout")
 	if not raw:
 		return None
@@ -276,8 +383,8 @@ def _load_layout(name):
 		layout = json.loads(raw)
 	except ValueError:
 		return None
-	# Some layouts are tabs holding sections; only the flat form is extended here.
-	if not isinstance(layout, list) or any("sections" in item for item in layout):
+	# Side panels are flat; a tabbed one is not ours to restructure.
+	if not isinstance(layout, list) or (not tabbed and any("sections" in item for item in layout)):
 		return None
 	return layout
 

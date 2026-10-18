@@ -46,15 +46,6 @@ def flag_untouched_leads():
 		)
 
 
-def flag_overdue_nurture():
-	for lead in overdue_nurture():
-		notify_lead_user(
-			lead.lead_owner,
-			lead.name,
-			_("Nurture lead {0} was due back on {1}").format(lead.lead_name or lead.name, format_date(lead.revisit_on)),
-		)
-
-
 @frappe.whitelist()
 def get_nurture_queue():
 	"""Leads flagged for re-engagement and Nurture leads past their revisit date,

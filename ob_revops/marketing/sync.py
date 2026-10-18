@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, cstr, getdate, now_datetime, today
 
+from ob_revops.foundations.roles import MARKETING_MANAGERS, require_role
 from ob_revops.marketing.connectors import apollo, google, linkedin, meta
 
 # platform -> {job: (function, schedule)}
@@ -23,7 +24,6 @@ JOBS = {
 	"Instagram": {"organic": (meta.sync_instagram, "daily")},
 	"LinkedIn Page": {"organic": (linkedin.sync_page, "daily")},
 }
-MANAGER_ROLES = ("System Manager", "Marketing Manager")
 
 
 def run(platform, job, start=None, end=None):
@@ -70,12 +70,11 @@ def run_hourly():
 # --- page API ----------------------------------------------------------------
 
 CREDENTIAL_FIELDS = ("api_key", "client_id", "client_secret", "refresh_token", "access_token", "developer_token", "webhook_key")
-SETTING_FIELDS = ("enabled", "account_id", "property_id", "login_customer_id", "api_version", "sync_days", "conversion_actions")
+SETTING_FIELDS = ("enabled", "account_id", "property_id", "login_customer_id", "api_version", "sync_days", "conversion_actions", "test_mode", "test_event_code")
 
 
 def _assert_manager():
-	if not set(MANAGER_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("Only marketing managers can manage integrations."), frappe.PermissionError)
+	require_role(MARKETING_MANAGERS, _("Only marketing managers can manage integrations."))
 
 
 @frappe.whitelist()
@@ -91,7 +90,7 @@ def get_integrations():
 				"platform": platform,
 				"jobs": list(JOBS[platform]),
 				"exists": bool(doc),
-				**{field: (doc.get(field) if doc else None) for field in (*SETTING_FIELDS, "last_synced_at")},
+				**{field: (doc.get(field) if doc else None) for field in (*SETTING_FIELDS, "last_synced_at", "connected_by", "connected_on")},
 				"credentials": {field: bool(doc and doc.get(field)) for field in CREDENTIAL_FIELDS},
 				"logs": frappe.get_all(
 					"RevOps Sync Log",

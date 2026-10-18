@@ -4,7 +4,7 @@
 			<template #left-header>
 				<div class="flex items-baseline gap-2">
 					<router-link v-if="selected" :to="{ name: 'Campaigns' }" class="text-lg font-medium text-ink-gray-5 hover:text-ink-gray-8">Campaigns</router-link>
-					<span v-else class="text-lg font-medium text-ink-gray-9">Campaigns</span>
+					<PageTabs v-else :tabs="MARKETING_TABS" label="Marketing" />
 					<template v-if="selected">
 						<span class="text-ink-gray-4">/</span>
 						<span class="text-lg font-medium text-ink-gray-9">{{ selected }}</span>
@@ -106,6 +106,8 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Badge, Button, Dialog } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import PageTabs from '../components/PageTabs.vue'
+import { MARKETING_TABS } from '../components/tabs'
 import { call } from '../api'
 import { useQuery } from '../useQuery'
 import CampaignDetail from './CampaignDetail.vue'

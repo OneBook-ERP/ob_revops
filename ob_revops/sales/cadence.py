@@ -1,16 +1,17 @@
 """Call cadence on leads: count contact attempts, suggest Unresponsive past a limit.
 
 An attempt is an outgoing call log on the lead, a Call task marked Done, or one
-logged by hand. Past the limit the lead is only *suggested* for Disqualified
+logged by hand. A Call task closed after its call was logged is that same attempt. Past the limit the lead is only *suggested* for Disqualified
 (Unresponsive); a person decides.
 """
 
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Coalesce
 from frappe.utils import cint, now_datetime
 
-from ob_revops.sales.notify import notify
 from ob_revops.sales.settings import setting
+from ob_revops.tasks.notify import notify
 
 OPEN_STAGES = ("New", "Attempting Contact")
 
@@ -60,18 +61,31 @@ def on_call_log(doc, method=None):
 def on_task_update(doc, method=None):
 	if doc.reference_doctype != "CRM Lead" or doc.get("task_type") != "Call":
 		return
-	if doc.status == "Done" and doc.has_value_changed("status"):
+	if doc.status != "Done" or not doc.has_value_changed("status"):
+		return
+	if not _call_logged_since(doc.reference_docname, doc.creation):
 		_count_attempt(doc.reference_docname)
 
 
-def _count_attempt(lead):
-	"""Written with db_set: an attempt must count even on a lead whose other
-	fields would fail today's validation."""
-	doc = frappe.get_doc("CRM Lead", lead)
-	doc.db_set(
-		{"contact_attempts": cint(doc.contact_attempts) + 1, "last_attempt_on": now_datetime()},
-		notify=True,
+def _call_logged_since(lead, since):
+	return frappe.db.exists(
+		"CRM Call Log",
+		{"reference_doctype": "CRM Lead", "reference_docname": lead, "type": "Outgoing", "creation": [">=", since]},
 	)
+
+
+def _count_attempt(lead):
+	"""One SQL increment, so two attempts at once both count, and below validation:
+	an attempt must count even on a lead whose other fields would fail today."""
+	lead_table = frappe.qb.DocType("CRM Lead")
+	(
+		frappe.qb.update(lead_table)
+		.set(lead_table.contact_attempts, Coalesce(lead_table.contact_attempts, 0) + 1)
+		.set(lead_table.last_attempt_on, now_datetime())
+		.where(lead_table.name == lead)
+	).run()
+	doc = frappe.get_doc("CRM Lead", lead)
+	doc.notify_update()
 	if doc.status == "New":
 		# The first touch is what Attempting Contact means.
 		doc.reload()

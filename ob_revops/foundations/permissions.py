@@ -34,6 +34,9 @@ INTEGRATION_ACCESS = {"Marketing Manager": FULL, "Marketing User": READ}
 # Sync logs are written by the sync jobs, never by hand.
 SYNC_LOG_ACCESS = {"Marketing Manager": ("read", "report", "delete"), "Marketing User": READ, "Sales Manager": READ}
 
+# Partners are recruited and paid by sales; marketing works the referral side.
+PARTNER_ACCESS = {"Sales Manager": FULL, "Marketing Manager": EDIT, "Sales User": READ, "Marketing User": READ}
+
 DOCTYPE_ACCESS = {
 	"Lead Offer": MARKETING_ACCESS,
 	"UTM Campaign": MARKETING_ACCESS,
@@ -41,6 +44,7 @@ DOCTYPE_ACCESS = {
 	"Organic Metric Daily": MARKETING_ACCESS,
 	"RevOps Integration": INTEGRATION_ACCESS,
 	"RevOps Sync Log": SYNC_LOG_ACCESS,
+	"Sales Partner": PARTNER_ACCESS,
 }
 MARKETING_DOCTYPES = tuple(DOCTYPE_ACCESS)
 
@@ -48,6 +52,7 @@ MONEY_FIELDS = {
 	"CRM Deal": ("implementation_fee", "hosting_mrr", "support_amc"),
 	"UTM Campaign": ("budget", "target_cpl"),
 	"Ad Spend Daily": ("spend", "spend_inr"),
+	"Sales Partner": ("commission_rate", "payout_amount"),
 }
 MONEY_READERS = ("Sales Manager", "Marketing Manager", "System Manager")
 # Who types the numbers in: the manager who owns that side of the funnel.
@@ -55,6 +60,7 @@ MONEY_WRITERS = {
 	"CRM Deal": ("Sales Manager", "System Manager"),
 	"UTM Campaign": ("Marketing Manager", "System Manager"),
 	"Ad Spend Daily": ("Marketing Manager", "System Manager"),
+	"Sales Partner": ("Sales Manager", "System Manager"),
 }
 
 

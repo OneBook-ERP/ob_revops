@@ -4,7 +4,8 @@ Synthetic leads, deals, campaigns and tasks shaped like atom's real mix — list
 imports that mostly go nowhere, paid and website leads that carry an offer and
 touch data, referrals that convert — so every screen and metric has something to
 show. Nobody here is real: names are generated, emails are @example.com and
-phone numbers sit in the +91 90000 range.
+phone numbers sit in the +91 90000 range. Marketing work (campaign plans,
+tasks, content, event leads, spend) comes from `demo.marketing`.
 
 	bench --site project.localhost execute ob_revops.demo.seed
 	bench --site project.localhost execute ob_revops.demo.clear
@@ -15,7 +16,9 @@ import random
 from datetime import datetime, timedelta
 
 import frappe
-from frappe.utils import add_days, getdate, today
+from frappe.utils import add_days, getdate, now_datetime, today
+
+from ob_revops.demo import marketing
 
 STATE_KEY = "ob_revops_demo"
 SEED = 2026
@@ -63,6 +66,7 @@ CAMPAIGNS = [
 	("List Import - 2026-08-01 Coimbatore Textiles", "List Import", "2026-08-01", "2026-08-01", 0, None, None),
 	("Webinar - GST e-Invoicing on ERPNext", "Webinar", "2026-08-20", "2026-08-20", 15000, None, None),
 	("YouTube - ERPNext for Manufacturers", "YouTube", "2026-06-01", "2026-12-31", 0, "youtube", "organic"),
+	*marketing.EXTRA_CAMPAIGNS,
 ]
 
 # How each kind of lead tends to end: outcome -> weight.
@@ -127,7 +131,15 @@ def seed():
 
 	rng = random.Random(SEED)
 	frappe.flags.mute_emails = True
-	created = {"CRM Territory": [], "UTM Campaign": [], "CRM Lead": [], "CRM Deal": [], "CRM Task": [], "FCRM Note": []}
+	started_on = str(now_datetime())
+	owners = _owners()
+	created = {
+		doctype: []
+		for doctype in (
+			"CRM Territory", "UTM Campaign", "CRM Lead", "CRM Deal", "CRM Task", "FCRM Note", "Task",
+			"Ad Spend Daily", "Organic Metric Daily",
+		)
+	}
 
 	for territory in TERRITORIES:
 		if not frappe.db.exists("CRM Territory", territory):
@@ -144,6 +156,7 @@ def seed():
 					"start_date": start,
 					"end_date": end,
 					"budget": budget,
+					**marketing.campaign_values(name, owners),
 				}
 			).insert(ignore_permissions=True)
 			created["UTM Campaign"].append(name)
@@ -154,7 +167,7 @@ def seed():
 			serial += 1
 			created_on = _random_moment(rng, start, end)
 			outcome = _weighted(rng, OUTCOMES[profile])
-			lead = _make_lead(rng, serial, channel, campaign, offers, outcome)
+			lead = _make_lead(rng, serial, channel, campaign, offers, outcome, owners)
 			path = LEAD_PATHS[outcome]
 			_backdate(lead.doctype, lead.name, created_on)
 			created["CRM Lead"].append(lead.name)
@@ -170,8 +183,9 @@ def seed():
 
 	for deal in created["CRM Deal"][:6]:
 		created["FCRM Note"].append(_make_note(rng, deal))
+	marketing.seed_work(rng, created, owners, created["UTM Campaign"])
 
-	frappe.db.set_default(STATE_KEY, json.dumps(created))
+	frappe.db.set_default(STATE_KEY, json.dumps({**created, "started_on": started_on}))
 	frappe.db.commit()
 	print({doctype: len(names) for doctype, names in created.items()})
 
@@ -186,17 +200,16 @@ def clear():
 	deals = created.get("CRM Deal", [])
 	contacts = {c for d in deals for c in frappe.get_all("CRM Contacts", {"parent": d}, pluck="contact")}
 	orgs = {o for o in frappe.get_all("CRM Deal", {"name": ["in", deals or [""]]}, pluck="organization") if o}
+	handed_off = marketing.clear(created, created.get("started_on") or "2000-01-01")
 
-	for doctype in ("FCRM Note", "CRM Task", "CRM Deal", "CRM Lead"):
-		for name in created.get(doctype, []):
-			frappe.delete_doc(doctype, name, force=True, ignore_permissions=True, delete_permanently=True)
-	for name in contacts:
-		frappe.delete_doc("Contact", name, force=True, ignore_permissions=True, delete_permanently=True)
-	for name in orgs:
-		frappe.delete_doc("CRM Organization", name, force=True, ignore_permissions=True, delete_permanently=True)
+	for doctype in ("FCRM Note", "CRM Deal", "CRM Lead"):
+		marketing.delete_all(doctype, created.get(doctype, []))
+	for doctype in ("Contract", "Project", "Customer"):
+		marketing.delete_all(doctype, handed_off[doctype])
+	marketing.delete_all("Contact", contacts)
+	marketing.delete_all("CRM Organization", orgs)
 	for doctype in ("UTM Campaign", "CRM Territory"):
-		for name in created.get(doctype, []):
-			frappe.delete_doc(doctype, name, force=True, ignore_permissions=True, delete_permanently=True)
+		marketing.delete_all(doctype, created.get(doctype, []))
 
 	frappe.db.set_default(STATE_KEY, None)
 	frappe.db.commit()
@@ -208,7 +221,21 @@ def _guard():
 		frappe.throw("Reference data is for development sites only.")
 
 
-def _make_lead(rng, serial, channel, campaign, offers, outcome):
+def _owners():
+	"""The reference owners where they exist, else the site's own sales team, so
+	leads and tasks land in real My Day pages."""
+	from ob_projects.api.meta import team_members
+
+	if all(frappe.db.exists("User", user) for user in OWNERS):
+		return OWNERS
+	sales = set(frappe.get_all("Has Role", {"role": ["in", ["Sales User", "Sales Manager"]], "parenttype": "User"}, pluck="parent"))
+	team = sorted(person["user"] for person in team_members() if person["user"] in sales)
+	if not team:
+		frappe.throw("No sales user with an Employee record to own the reference data.")
+	return team[: len(OWNERS)]
+
+
+def _make_lead(rng, serial, channel, campaign, offers, outcome, owners):
 	danish = channel == "ABM"
 	first = rng.choice(DANISH_FIRST if danish else FIRST_NAMES)
 	last = rng.choice(DANISH_LAST if danish else LAST_NAMES)
@@ -230,7 +257,7 @@ def _make_lead(rng, serial, channel, campaign, offers, outcome):
 		"industry": "Manufacturing" if danish else rng.choice(INDUSTRIES),
 		"no_of_employees": rng.choice(EMPLOYEES),
 		"territory": "Denmark" if danish else rng.choice(TERRITORIES[:-1]),
-		"lead_owner": rng.choice(OWNERS),
+		"lead_owner": rng.choice(owners),
 		"source": channel,
 		"offer": offer,
 		"campaign": campaign,
@@ -283,7 +310,9 @@ def _touch(rng, channel, campaign, offer):
 		"utm_source": utm_source,
 		"utm_medium": utm_medium,
 		"utm_campaign": frappe.scrub(campaign).replace("_", "-") if campaign else None,
-		"utm_content": frappe.scrub(offer).replace("_", "-") if offer else None,
+		"utm_content": rng.choice(marketing.YOUTUBE_TAGS)
+		if channel == "YouTube"
+		else (frappe.scrub(offer).replace("_", "-") if offer else None),
 		"landing_page": f"https://onebook.app/{page}",
 		"referrer": {"google": "https://www.google.com/", "youtube": "https://www.youtube.com/"}.get(utm_source),
 	}
@@ -309,27 +338,25 @@ def _touch(rng, channel, campaign, offer):
 def _make_deal(rng, lead, lead_created):
 	from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
 
-	deal = frappe.get_doc("CRM Deal", convert_to_deal(lead.name))
+	value = {
+		"implementation_fee": rng.choice([150000, 250000, 350000, 500000, 750000, 1200000]),
+		"hosting_mrr": rng.choice([8000, 12000, 18000, 25000, 40000]),
+		"support_amc": rng.choice([0, 0, 36000, 60000]),
+	}
+	# Sites with CRM forecasting on refuse a deal without these, from its first insert.
+	value["expected_deal_value"] = value["implementation_fee"] + 12 * value["hosting_mrr"] + value["support_amc"]
+	value["expected_closure_date"] = add_days(today(), rng.randint(10, 60))
+	deal = frappe.get_doc("CRM Deal", convert_to_deal(lead.name, deal=value))
 	outcome = _weighted(rng, DEAL_OUTCOMES)
 	if outcome in ("Lost", "Stalled"):
 		reached = rng.randint(1, 4)
 		path = [*DEAL_LADDER[:reached], outcome]
 	else:
 		path = DEAL_LADDER[: DEAL_LADDER.index(outcome) + 1]
-
-	deal.update(
-		{
-			"implementation_fee": rng.choice([150000, 250000, 350000, 500000, 750000, 1200000]),
-			"hosting_mrr": rng.choice([8000, 12000, 18000, 25000, 40000]),
-			"support_amc": rng.choice([0, 0, 36000, 60000]),
-			"status": path[-1],
-		}
-	)
+	deal.status = path[-1]
 	deal_start = lead_created + timedelta(days=rng.randint(3, 12))
 	if outcome == "Lost":
 		deal.lost_reason, deal.competitor = rng.choice(DEAL_LOST)
-	if outcome not in ("Won", "Lost"):
-		deal.expected_closure_date = add_days(today(), rng.randint(10, 60))
 	deal.save(ignore_permissions=True)
 
 	closed = deal_start + timedelta(days=12 * len(path))

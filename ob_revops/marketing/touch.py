@@ -72,6 +72,8 @@ def _channel(touch):
 		return "LinkedIn Ads"
 	source = (touch.get("utm_source") or "").lower()
 	paid = is_paid(touch.get("utm_medium"))
+	if partner_for(touch):
+		return "Sales Partner"
 	if source:
 		if source in SOCIAL_SOURCES:
 			# Facebook has no organic channel of its own in the model.
@@ -87,11 +89,18 @@ def _channel(touch):
 			return "Website - Unattributed"
 	referrer = touch.get("referrer") or ""
 	if not referrer:
-		return "Website - Direct"
+		# Direct needs a visit we saw; no touch data at all means we don't know.
+		return "Website - Direct" if touch.get("landing_page") else "Website - Unattributed"
 	host = (urlparse(referrer).hostname or "").lower()
 	if any(part in host for part in SEARCH_REFERRERS):
 		return "Website - Search"
 	return "Website - Unattributed"
+
+
+def partner_for(touch):
+	"""The Sales Partner whose referral code is the link's utm_source."""
+	code = cstr((touch or {}).get("utm_source")).strip()
+	return frappe.db.get_value("Sales Partner", {"referral_code": code}) if code else None
 
 
 def _known(channel):
@@ -105,7 +114,7 @@ def touch_label(touch):
 	referrer = touch.get("referrer")
 	if referrer:
 		return urlparse(referrer).hostname or referrer
-	return "direct"
+	return "direct" if touch.get("landing_page") else None
 
 
 def resolve_campaign(utm_campaign):

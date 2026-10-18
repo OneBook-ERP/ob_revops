@@ -33,11 +33,11 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 ### 1.3 Lead capture
 - 🔜 Website form capture on onebook.app: UTM, click IDs, landing page, referrer, first + last touch (cookie, 90 days)
 - 🔜 Lead capture endpoint for onebook.app forms (source/offer set automatically)
-- 📋 WhatsApp click-to-chat → lead with channel WhatsApp
+- ✅ WhatsApp is onechat's: its tracked chat links carry campaign and offer onto the lead (`marketing/onechat_bridge.py`)
 - 📋 Meta Lead Ads sync (CRM has it built in — configure and map to the model)
 - 📋 LinkedIn Lead Gen Forms sync
 - 📋 Google Ads lead form assets sync
-- 📋 Exhibition/event quick capture (mobile form, badge scan)
+- ✅ Event capture: one CRM Form per event (Settings > Forms) with its campaign and offer on the form; staff at the stall own the leads, duplicates are flagged
 
 ### 1.4 Lists, imports and enrichment
 - 🔜 List import with a campaign per batch and duplicate check (mobile last-10 digits, email)
@@ -56,16 +56,16 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 - 📋 Organic: GA4 (sessions, conversions by source/landing page), Search Console (queries, clicks, position), YouTube Analytics, Instagram insights, LinkedIn page stats
 
 ### 1.6 Feedback to ad platforms
-- 📋 Google offline conversions + Enhanced Conversions for Leads (gclid, hashed email/phone)
-- 📋 Meta Conversions API for CRM (stage changes: Qualified, Demo, Won)
+- ✅ Google offline conversions + Enhanced Conversions for Leads (gclid, hashed email/phone), validate-only test mode
+- ✅ Meta Conversions API for CRM (MQL, Qualified, Demo, Won; fbc/fbp; test events)
 - 📋 LinkedIn Conversions API
 - 📋 Consent capture and privacy notice on forms (India DPDP Act) — required before any of the above
 
 ### 1.7 Nurture
 - ✅ Nurture stage with a revisit date (auto +30 days)
-- 📋 Email templates per offer and stage (CRM has email templates)
-- 📋 WhatsApp templates for follow-ups
-- 📋 Nurture sequences: timed emails/WhatsApp for Nurture leads, stop on reply
+- ✅ Email templates per offer and stage (CRM's own Email Templates)
+- ✅ Nurture sequences as CRM Workflow Automations: email, wait for a reply, WhatsApp follow-up, stop on reply by email or WhatsApp. Seeded switched off (`foundations/flows.py`); enable in Settings > Workflow Automations
+- 📋 WhatsApp step through a Meta-approved onechat template (today a task for the owner)
 - 📋 Re-engagement: leads untouched for N days back into My Day
 
 ### 1.8 Content and organic
@@ -92,7 +92,7 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 - 📋 Call cadence: attempt counter on Attempting Contact; after 5 attempts suggest Disqualified (Unresponsive)
 
 ### 2.3 Internal sales and marketing work
-- 🔜 **Marketing Tasks page in CRM**: board of internal tasks (ob_projects tasks in Internal projects), filter by campaign, owner, status
+- ✅ Internal marketing work lives in ob_projects (its board, review and timesheets); a campaign shows its tasks and adds new ones
 - 🔜 Create a task from a campaign (linked both ways)
 - 📋 Internal projects per function: Marketing – Content, Paid, Events; Sales Ops / Outbound
 - 📋 Task types for marketing work: content, social post, paid campaign, SEO, outbound sequence, event, partner, reporting
@@ -100,9 +100,9 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 - 📋 Launch checklist template per campaign
 
 ### 2.4 Team and manager views
-- 📋 Team day/week: who has what booked, capacity per person (inside CRM)
-- 📋 Assignment rules: new leads round-robin by territory/source/language
-- 📋 Speed-to-lead alert: new inbound lead untouched after X minutes → owner and manager notified
+- ✅ Team day/week: ob_projects' `/team` (not duplicated in CRM)
+- ✅ Assignment rules: CRM's Settings > Assignment Rules (a switched-off default rule is seeded)
+- ✅ Speed-to-lead: CRM workflow automation, inbound lead untouched 15 minutes → owner and Sales Managers notified and emailed
 - 📋 Manager queue: overdue tasks, stalled deals, leads without next step, by rep
 
 ### 2.5 Meetings and calls
@@ -140,14 +140,14 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 | Proposal Sent | Implementation fee + hosting MRR + AMC | ✅ value split · 📋 ERPNext Quotation from the deal |
 | Negotiation → Ready to Close | Discount approval, contract | 📋 discount approval · 📋 contract / e-sign |
 | Won | Customer, project, hosting start | ✅ CRM → ERPNext Customer (built in, switched off) · 📋 auto-create the implementation project in ob_projects |
-| Lost | Reason and competitor recorded | ✅ lost reasons · ✅ competitor field · 📋 win-back reminder in 90 days |
+| Lost | Reason and competitor recorded | ✅ lost reasons · ✅ competitor field · ✅ win-back task in 90 days (workflow automation) |
 | Stalled | Parked with a follow-up date | ✅ auto follow-up date · ✅ shows in My Day |
 
 After the sale:
 - 📋 Onboarding hand-off to delivery (ob_projects project from template)
 - 📋 Hosting renewals and MRR tracking
 - 📋 Upsell/expansion deals (source: Existing Customer) → NRR
-- 📋 Partner and referral tracking with commission
+- ✅ Partners page: partner leads → Sales Partner (enabler, referral, sales, implementation; individual or organisation), referrals, won value and commission per partner
 
 ---
 

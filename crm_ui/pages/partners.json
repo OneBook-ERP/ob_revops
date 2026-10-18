@@ -1,0 +1,8 @@
+{
+  "label": "Partners",
+  "icon": "handshake",
+  "route": "Partners",
+  "path": "/partners/:partner?",
+  "component": "sales/Partners.vue",
+  "order": 52
+}

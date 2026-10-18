@@ -17,6 +17,28 @@ ORGANIC_SOURCES = {
 	"LinkedIn Page": ["LinkedIn Organic"],
 }
 HEADLINE_METRICS = {"GA4": "sessions", "Search Console": "clicks", "YouTube": "views"}
+# Connectors store each platform broken down several ways (Search Console by page and
+# by query, GA4 by channel and landing page); totals come from one breakdown only.
+TOTALS_BREAKDOWN = {
+	"GA4": "channel_group",
+	"Search Console": "page",
+	"YouTube": "channel",
+	"Instagram": "account",
+	"LinkedIn Page": "organization",
+}
+# Rates and averages: worked out from the totals, never added up.
+NOT_ADDITIVE = ("ctr", "position")
+# Shown beside the headline, as (metric, label, format).
+DETAIL_METRICS = {
+	"GA4": [("totalusers", "users", "{:,.0f}"), ("keyevents", "key events", "{:,.0f}")],
+	"Search Console": [("impressions", "impressions", "{:,.0f}"), ("ctr", "CTR", "{:.1%}"), ("position", "avg position", "{}")],
+	"YouTube": [
+		("estimatedminuteswatched", "minutes watched", "{:,.0f}"),
+		("subscribersgained", "subscribers gained", "{:,.0f}"),
+		("likes", "likes", "{:,.0f}"),
+	],
+	"LinkedIn Page": [("impressioncount", "impressions", "{:,.0f}"), ("organicfollowergain", "followers gained", "{:,.0f}")],
+}
 MONEY_KEYS = ("spend", "cpl", "cost_per_mql", "cpc", "cpm", "budget", "target_cpl")
 NO_CAMPAIGN = "(no campaign)"
 NO_OFFER = "(no offer)"
@@ -125,7 +147,13 @@ class Marketing:
 		by_source = group_by(leads, lambda lead: lead.source)
 		metrics = defaultdict(dict)
 		for r in rows:
-			metrics[r.platform][(r.metric or "").strip().lower()] = r.value or 0
+			name = (r.metric or "").strip().lower()
+			if r.entity_type == TOTALS_BREAKDOWN.get(r.platform) and name not in NOT_ADDITIVE:
+				metrics[r.platform][name] = r.value or 0
+		search = metrics.get("Search Console")
+		if search:
+			search["ctr"] = ratio(search.get("clicks", 0), search.get("impressions", 0))
+			search["position"] = self.reader.search_position(TOTALS_BREAKDOWN["Search Console"])
 		result = []
 		for platform, sources in ORGANIC_SOURCES.items():
 			found = metrics.get(platform, {})
@@ -136,6 +164,11 @@ class Marketing:
 					"headline_metric": headline,
 					"headline": found.get(headline) if headline else None,
 					"metrics": found,
+					"details": " · ".join(
+						f"{label} {template.format(found[key])}"
+						for key, label, template in DETAIL_METRICS.get(platform, [])
+						if found.get(key) is not None
+					),
 					"leads": sum(len(by_source.get(source, [])) for source in sources),
 				}
 			)

@@ -41,6 +41,7 @@
 				{ key: 'platform', label: 'Platform' },
 				{ key: 'headline_metric', label: 'Metric' },
 				{ key: 'headline', label: 'Total', format: 'num' },
+				{ key: 'details', label: 'Details' },
 				{ key: 'leads', label: 'Leads', format: 'num' },
 			]"
 			:rows="data.organic.rows"

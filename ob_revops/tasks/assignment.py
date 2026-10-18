@@ -1,4 +1,5 @@
-"""Lead routing: new leads round-robin by source and territory.
+"""Lead routing: the default round-robin rule for new leads, edited in CRM's
+Settings > Assignment Rules.
 
 Built on Frappe's own Assignment Rule, which CRM already edits in its Settings
 (Assignment Rules) and which runs on every new lead: the rule assigns a ToDo,
@@ -18,38 +19,6 @@ from frappe import _
 
 DEFAULT_RULE = "New inbound leads – round robin"
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-MANAGER_ROLES = ("Sales Manager", "System Manager")
-
-
-@frappe.whitelist(methods=["POST"])
-def set_round_robin(name, users, sources=None, territories=None, priority=0, enabled=1):
-	if not set(MANAGER_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("Only sales managers set lead routing."), frappe.PermissionError)
-	users = frappe.parse_json(users) if isinstance(users, str) else users
-	python, conditions = lead_condition(_list(sources), _list(territories))
-	rule = (
-		frappe.get_doc("Assignment Rule", name)
-		if frappe.db.exists("Assignment Rule", name)
-		else frappe.get_doc({"doctype": "Assignment Rule", "__newname": name, "document_type": "CRM Lead"})
-	)
-	rule.update(
-		{
-			"rule": "Round Robin",
-			"priority": int(priority or 0),
-			"disabled": 0 if int(enabled) else 1,
-			"description": _("New lead for you: {{ lead_name or name }}"),
-			"assign_condition": python or "True",
-			"users": [{"user": user} for user in users],
-		}
-	)
-	_set_condition_json(rule, conditions)
-	if not rule.get("assignment_days"):
-		rule.set("assignment_days", [{"day": day} for day in DAYS])
-	if rule.is_new():
-		rule.insert(ignore_permissions=True)
-	else:
-		rule.save(ignore_permissions=True)
-	return rule.name
 
 
 def lead_condition(sources=None, territories=None):

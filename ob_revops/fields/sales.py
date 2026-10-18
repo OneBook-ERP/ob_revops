@@ -1,13 +1,35 @@
 """Fields the sales cycle adds: call cadence, proposal and approval, hand-off,
 renewals, expansion, partners, demo booking, and the sales-cycle settings."""
 
+import frappe
+
 
 def get_custom_fields():
 	return {
-		"CRM Lead": _chain(_lead_fields(), "revisit_on"),
+		"CRM Lead": [*_lead_type_field(), *_chain(_lead_fields(), "revisit_on")],
 		"CRM Deal": _chain(_deal_fields(), "competitor"),
 		"FCRM Settings": _chain(_settings_fields(), "icp_rules"),
+		"Sales Partner": _chain(_sales_partner_fields(), "commission_rate"),
 	}
+
+
+def _lead_type_field():
+	"""Client or Partner. atom has had it since before this app (a hand-made field);
+	made here only where it is missing or already ours, so atom's is left alone."""
+	existing = frappe.db.get_value("Custom Field", {"dt": "CRM Lead", "fieldname": "custom_lead_type"}, ["name", "module"], as_dict=True)
+	if existing and existing.module != "OB RevOps":
+		return []
+	return [
+		{
+			"fieldname": "custom_lead_type",
+			"fieldtype": "Select",
+			"label": "Lead Type",
+			"options": "Client\nPartner",
+			"insert_after": "lead_owner",
+			"in_standard_filter": 1,
+			"module": "OB RevOps",
+		}
+	]
 
 
 def _lead_fields():
@@ -22,6 +44,15 @@ def _lead_fields():
 		},
 		{"fieldname": "last_attempt_on", "fieldtype": "Datetime", "label": "Last Attempt On", "read_only": 1, "no_copy": 1},
 		*_partner_fields(),
+		{
+			"fieldname": "partner_record",
+			"fieldtype": "Link",
+			"label": "Became Partner",
+			"options": "Sales Partner",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "The Sales Partner this partner lead was made into.",
+		},
 		_booking_key(),
 	]
 
@@ -84,6 +115,56 @@ def _partner_fields():
 	]
 
 
+PARTNER_KINDS = ["Individual", "Organization"]
+PARTNER_CATEGORIES = ["Enabler", "Referral", "Sales", "Implementation"]
+PARTNER_PROFESSIONS = ["Banker", "CA / Accountant", "Tally Partner", "Odoo Partner", "Frappe Partner", "Consultant", "Other"]
+PARTNER_STATUSES = ["Onboarding", "Active", "Paused", "Ended"]
+PAYOUT_BASES = ["None", "% of Implementation Fee", "% of First-Year Value", "Fixed per Deal"]
+
+
+def _sales_partner_fields():
+	"""ERPNext's Sales Partner is the partner record; these say what kind of partner
+	OneBook has and how it is paid. commission_rate (standard) is the % rate."""
+	return [
+		{"fieldname": "onebook_partner_section", "fieldtype": "Section Break", "label": "OneBook Partnership"},
+		{"fieldname": "partner_kind", "fieldtype": "Select", "label": "Kind", "options": "\n".join(PARTNER_KINDS), "default": "Organization"},
+		{
+			"fieldname": "partner_category",
+			"fieldtype": "Select",
+			"label": "Category",
+			"options": "\n".join(PARTNER_CATEGORIES),
+			"default": "Referral",
+			"in_standard_filter": 1,
+			"description": "Enabler introduces clients for free; Referral and Sales are paid per won deal; Implementation delivers projects.",
+		},
+		{"fieldname": "profession", "fieldtype": "Select", "label": "Profession", "options": "\n" + "\n".join(PARTNER_PROFESSIONS), "in_standard_filter": 1},
+		{"fieldname": "partner_status", "fieldtype": "Select", "label": "Status", "options": "\n".join(PARTNER_STATUSES), "default": "Onboarding", "in_list_view": 1},
+		{"fieldname": "partner_owner", "fieldtype": "Link", "label": "OneBook Owner", "options": "User"},
+		{"fieldname": "onebook_partner_col", "fieldtype": "Column Break"},
+		{
+			"fieldname": "payout_basis",
+			"fieldtype": "Select",
+			"label": "Payout",
+			"options": "\n" + "\n".join(PAYOUT_BASES),
+			"description": "Empty: Settings' commission base. None: an enabler, never paid.",
+		},
+		{
+			"fieldname": "payout_amount",
+			"fieldtype": "Currency",
+			"label": "Fixed Payout per Deal",
+			"depends_on": "eval:doc.payout_basis=='Fixed per Deal'",
+		},
+		{"fieldname": "agreement_signed_on", "fieldtype": "Date", "label": "Agreement Signed On"},
+		{"fieldname": "agreement_valid_until", "fieldtype": "Date", "label": "Agreement Valid Until"},
+		{"fieldname": "onebook_partner_contact", "fieldtype": "Section Break", "label": "Contact", "collapsible": 1},
+		{"fieldname": "partner_email", "fieldtype": "Data", "label": "Email", "options": "Email"},
+		{"fieldname": "partner_mobile", "fieldtype": "Data", "label": "Mobile", "options": "Phone"},
+		{"fieldname": "onebook_partner_col2", "fieldtype": "Column Break"},
+		{"fieldname": "crm_lead", "fieldtype": "Link", "label": "Partner Lead", "options": "CRM Lead", "read_only": 1},
+		{"fieldname": "crm_organization", "fieldtype": "Link", "label": "CRM Organization", "options": "CRM Organization"},
+	]
+
+
 def _booking_key():
 	return {"fieldname": "booking_key", "fieldtype": "Data", "label": "Booking Key", "hidden": 1, "read_only": 1, "no_copy": 1}
 
@@ -93,7 +174,6 @@ def _settings_fields():
 		{"fieldname": "sales_cycle_section", "fieldtype": "Section Break", "label": "Sales Cycle"},
 		{"fieldname": "max_contact_attempts", "fieldtype": "Int", "label": "Suggest Unresponsive after attempts", "default": "5"},
 		{"fieldname": "discount_approval_threshold", "fieldtype": "Percent", "label": "Discounts above this need Sales Manager approval", "default": "10"},
-		{"fieldname": "winback_days", "fieldtype": "Int", "label": "Win-back reminder after a loss (days)", "default": "90"},
 		{"fieldname": "hosting_term_months", "fieldtype": "Int", "label": "Hosting term (months)", "default": "12"},
 		{"fieldname": "renewal_notice_days", "fieldtype": "Int", "label": "Renewal task before renewal (days)", "default": "30"},
 		{

@@ -13,7 +13,6 @@ scheduler_events = {
 	"hourly": ["ob_revops.cycle.handoff.check_handoff_slas"],
 	"daily": [
 		"ob_revops.cycle.nurture.flag_untouched_leads",
-		"ob_revops.cycle.nurture.flag_overdue_nurture",
 		"ob_revops.cycle.plan.alert_campaigns",
 	],
 }

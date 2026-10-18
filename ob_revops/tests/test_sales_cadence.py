@@ -55,6 +55,23 @@ class TestCallCadence(IntegrationTestCase):
 		task.save(ignore_permissions=True)
 		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "contact_attempts"), 1)
 
+	def test_a_call_task_closed_after_its_logged_call_is_one_attempt(self):
+		if not frappe.get_meta("CRM Task").has_field("task_type"):
+			self.skipTest("CRM Task.task_type comes from the tasks area")
+		lead = make_lead(status="Attempting Contact")
+		task = frappe.get_doc(
+			doctype="CRM Task",
+			title="Call",
+			task_type="Call",
+			reference_doctype="CRM Lead",
+			reference_docname=lead.name,
+			status="Todo",
+		).insert(ignore_permissions=True)
+		log_call(lead)
+		task.status = "Done"
+		task.save(ignore_permissions=True)
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "contact_attempts"), 1)
+
 	def test_past_the_limit_unresponsive_is_suggested_not_applied(self):
 		lead = make_lead(status="Attempting Contact")
 		for _ in range(5):

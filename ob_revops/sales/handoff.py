@@ -6,13 +6,14 @@ ob_projects from the template in Settings, and an unsigned Contract. Every step
 checks what already exists, so saving a Won deal again, or re-opening and winning
 it again, never makes a second customer, project or contract.
 
-Lost: a win-back task for the owner, some months out.
+A loss books a win-back task through a workflow automation (foundations.flows).
 """
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, add_months, flt, get_datetime, getdate, today
+from frappe.utils import add_days, add_months, flt, today
 
+from ob_revops.marketing.onechat_bridge import link_chats_to_customer
 from ob_revops.rules import status_type
 from ob_revops.sales.customer import ensure_customer
 from ob_revops.sales.proposal import company
@@ -36,22 +37,30 @@ def before_save(doc, method=None):
 
 
 def after_save(doc, method=None):
-	"""CRM Deal on_update, on the move to Won or Lost. Earlier closes are left
-	alone; the Sales Cycle page's "Retry hand-off" runs it by hand."""
+	"""CRM Deal on_update, on the move to Won. Earlier wins are left alone; the
+	Sales Cycle page's "Retry hand-off" runs it by hand. A loss books its win-back
+	task through the "Win back lost deals" workflow automation."""
 	if not doc.has_value_changed("status"):
 		return
-	kind = status_type("CRM Deal Status", doc.status)
-	if kind == "Won" and not (doc.get("won_project") and doc.get("contract")):
+	if status_type("CRM Deal Status", doc.status) == "Won" and not (doc.get("won_project") and doc.get("contract")):
 		hand_off(doc.name)
-	elif kind == "Lost" and not doc.get("winback_task"):
-		book_winback(doc)
 
 
 def commission(doc):
-	if not flt(doc.get("commission_rate")) or not doc.get("referral_partner"):
+	"""What the referral partner earns on this win, on the partner's own payout terms
+	(an Enabler's None pays nothing); a partner without terms uses Settings' base."""
+	if not doc.get("referral_partner"):
 		return 0
-	base = flt(doc.deal_value) if setting("commission_base") == "First-Year Value" else flt(doc.implementation_fee)
-	return flt(base * flt(doc.commission_rate) / 100, 2)
+	basis = frappe.db.get_value("Sales Partner", doc.referral_partner, "payout_basis") or ""
+	if basis == "None":
+		return 0
+	if basis == "Fixed per Deal":
+		return flt(frappe.db.get_value("Sales Partner", doc.referral_partner, "payout_amount"))
+	if basis == "% of First-Year Value" or (not basis and setting("commission_base") == "First-Year Value"):
+		base = flt(doc.deal_value)
+	else:
+		base = flt(doc.implementation_fee)
+	return flt(base * flt(doc.get("commission_rate")) / 100, 2)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -67,6 +76,7 @@ def hand_off(deal_name):
 		project = deal.won_project or _project(deal, customer)
 		contract = deal.contract or _contract(deal, customer, project)
 	frappe.db.set_value("CRM Deal", deal_name, {"won_project": project, "contract": contract})
+	link_chats_to_customer(deal_name, customer)
 	return {"customer": customer, "project": project, "contract": contract}
 
 
@@ -155,25 +165,3 @@ def _terms(deal):
 	)
 	proposal = _(" as quoted in {0}").format(deal.proposal_quotation) if deal.get("proposal_quotation") else ""
 	return f"<p>{_('OneBook ERPNext implementation and managed hosting')}{proposal}.</p><ul>{lines}</ul>"
-
-
-def book_winback(deal):
-	due = get_datetime(f"{add_days(today(), setting('winback_days'))} 10:00:00")
-	values = dict(
-		doctype="CRM Task",
-		title=_("Win back {0}").format(deal.organization or deal.lead_name or deal.name),
-		description=_("Lost on {0}: {1}. Check whether things have changed.").format(
-			getdate(today()), deal.lost_reason or _("no reason given")
-		),
-		assigned_to=deal.deal_owner,
-		due_date=due,
-		status="Backlog",
-		priority="Medium",
-		reference_doctype="CRM Deal",
-		reference_docname=deal.name,
-	)
-	if frappe.get_meta("CRM Task").has_field("task_type"):
-		values["task_type"] = "Follow-up"
-	task = frappe.get_doc(values).insert(ignore_permissions=True)
-	frappe.db.set_value("CRM Deal", deal.name, "winback_task", task.name)
-	return task.name

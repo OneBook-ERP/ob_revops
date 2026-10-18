@@ -41,6 +41,8 @@ def _attribution(insert_after):
 		{"fieldname": "gclid", "fieldtype": "Data", "label": "Google Click ID"},
 		{"fieldname": "fbclid", "fieldtype": "Data", "label": "Meta Click ID"},
 		{"fieldname": "li_fat_id", "fieldtype": "Data", "label": "LinkedIn Click ID"},
+		{"fieldname": "fbc", "fieldtype": "Data", "label": "Meta Click Cookie (fbc)"},
+		{"fieldname": "fbp", "fieldtype": "Data", "label": "Meta Browser ID (fbp)"},
 		{"fieldname": "first_touch_on", "fieldtype": "Datetime", "label": "First Touch On"},
 		{"fieldname": "first_touch_source", "fieldtype": "Data", "label": "First Touch Source"},
 		{"fieldname": "first_touch_medium", "fieldtype": "Data", "label": "First Touch Medium"},

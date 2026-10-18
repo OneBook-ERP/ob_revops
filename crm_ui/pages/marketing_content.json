@@ -4,5 +4,6 @@
   "route": "Content",
   "path": "/content",
   "component": "marketing/Content.vue",
-  "order": 24
+  "order": 24,
+  "sidebar": false
 }

@@ -97,7 +97,8 @@ SOURCES = [
 ]
 
 # Sources CRM's sync writes under a name of its own: source -> (channel, offer).
-SOURCE_ALIASES = {"Facebook": ("Meta Ads", "Meta Lead Form")}
+# CRM's own forms stamp "Web Form"; one without our campaign is honestly unattributed.
+SOURCE_ALIASES = {"Facebook": ("Meta Ads", "Meta Lead Form"), "Web Form": ("Unattributed", "Contact Form")}
 
 # (name, intent the offer signals)
 OFFERS = [
@@ -184,4 +185,17 @@ SOURCE_MAP = {
 	"Mass Mailing": ("Cold Email (Apollo)", {}),
 	"Exhibition": ("Exhibition / Event", {}),
 	"Supplier Reference": ("Customer's Vendor", {}),
+}
+
+
+# onebook.app form answers -> CRM's own fields. Only exact fits: the wizard's
+# "5-20" and "50+" span two CRM bands and stay unmapped rather than guessed.
+WEBSITE_TEAM_SIZE_MAP = {"1-4": "1-10", "21-50": "11-50"}
+WEBSITE_INDUSTRY_MAP = {
+	"Education": "Education",
+	"Trading": "Retail & Wholesale",
+	"Retail": "Retail & Wholesale",
+	"Manufacturing": "Manufacturing",
+	"Healthcare": "Health Care",
+	"Consultancy": "Consulting",
 }

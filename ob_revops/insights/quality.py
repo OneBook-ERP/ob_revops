@@ -1,9 +1,8 @@
 """5.6 Data quality: the gaps that make every other number less trustworthy."""
 
-import re
-
 from ob_revops.insights.data import Reader
 from ob_revops.insights.stats import group_by, ratio
+from ob_revops.marketing.touch import normalise_email, normalise_mobile
 
 SAMPLE_SIZE = 25
 UNKNOWN_GROUP = "Unknown"
@@ -42,7 +41,7 @@ class Quality:
 	def _duplicates(self, leads):
 		"""Same rule as the import dedupe: last 10 digits of the mobile, lower-cased email."""
 		by_mobile = _repeated(leads, lambda lead: _mobile_key(lead.mobile_no))
-		by_email = _repeated(leads, lambda lead: (lead.email or "").strip().lower() or None)
+		by_email = _repeated(leads, lambda lead: normalise_email(lead.email) or None)
 		involved = {lead.name for group in [*by_mobile.values(), *by_email.values()] for lead in group}
 		groups = [
 			{"match": "mobile", "key": key, "leads": [_card(lead) for lead in items]} for key, items in by_mobile.items()
@@ -62,8 +61,8 @@ def _repeated(leads, key):
 
 
 def _mobile_key(number):
-	digits = re.sub(r"\D", "", number or "")
-	return digits[-10:] if len(digits) >= 10 else None
+	digits = normalise_mobile(number)
+	return digits if len(digits) == 10 else None
 
 
 def _card(lead):

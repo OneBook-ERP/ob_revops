@@ -4,5 +4,11 @@
   "route": "Ad Data",
   "path": "/ad-data",
   "component": "marketing/AdData.vue",
-  "order": 23
+  "order": 23,
+  "sidebar": false,
+  "settings": true,
+  "roles": [
+    "System Manager",
+    "Marketing Manager"
+  ]
 }

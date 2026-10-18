@@ -6,17 +6,16 @@ from frappe import _
 from frappe.utils import add_days, cint, now_datetime, today
 
 from ob_revops.api.my_day import record_title
+from ob_revops.foundations.roles import SALES_MANAGERS, require_role
 from ob_revops.tasks.constants import TASK_CLOSED
 from ob_revops.tasks.settings import setting
 
-MANAGER_ROLES = ("Sales Manager", "System Manager")
 LIMIT = 500
 
 
 @frappe.whitelist()
 def get_queue():
-	if not set(MANAGER_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("The manager queue is for sales managers."), frappe.PermissionError)
+	require_role(SALES_MANAGERS, _("The manager queue is for sales managers."))
 	reps = {}
 
 	def add(user, key, row):

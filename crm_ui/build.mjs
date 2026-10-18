@@ -28,13 +28,34 @@ const BASE = '/assets/ob_revops/crm/'
 // Pages added to CRM's sidebar, one JSON file each in crm_ui/pages/ so
 // several pieces of work can add pages without touching this script:
 // { "label", "icon" (lucide name), "route" (route name), "path", "component"
-//   (relative to src/revops), "order" (position after Dashboard) }
+//   (relative to src/revops), "order" (position after Dashboard),
+//   "sidebar" (false: reached through another page's tabs),
+//   "settings" (true: also a pane in CRM's Settings modal, for "roles") }
 const pages = readdirSync(path.join(here, 'pages'))
 	.filter((file) => file.endsWith('.json'))
 	.map((file) => JSON.parse(readFileSync(path.join(here, 'pages', file), 'utf8')))
 	.sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label))
+const sidebarPages = pages.filter((page) => page.sidebar !== false)
+const settingsPages = pages.filter((page) => page.settings)
 
 const iconName = (page) => `RevopsIcon${page.route.replace(/[^A-Za-z0-9]/g, '')}`
+
+const paneName = (page) => `RevopsPane${page.route.replace(/[^A-Za-z0-9]/g, '')}`
+
+// Defined once at module level so a re-render of the modal keeps the pane mounted.
+const settingsPane = (page) =>
+	`import ${iconName(page)} from '~icons/lucide/${page.icon}'\n` +
+	`const ${paneName(page)} = markRaw({\n` +
+	`  render: () => h(RevopsSettingsPane, { page: revopsAsync(() => import('@/revops/${page.component}')) }),\n` +
+	`})\n`
+
+const settingsItem = (page) =>
+	`        {\n` +
+	`          label: __('${page.label}'),\n` +
+	`          icon: ${iconName(page)},\n` +
+	`          component: ${paneName(page)},\n` +
+	`          condition: () => (window.revops_roles || []).some((role) => ${JSON.stringify(page.roles || ['System Manager'])}.includes(role)),\n` +
+	`        },\n`
 
 const PAGE_EDITS = [
 	{
@@ -43,7 +64,7 @@ const PAGE_EDITS = [
 		find: `import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'\n`,
 		replace:
 			`import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'\n` +
-			pages.map((page) => `import ${iconName(page)} from '~icons/lucide/${page.icon}'\n`).join(''),
+			sidebarPages.map((page) => `import ${iconName(page)} from '~icons/lucide/${page.icon}'\n`).join(''),
 	},
 	{
 		name: 'sidebar: pages after Dashboard',
@@ -51,7 +72,7 @@ const PAGE_EDITS = [
 		find: `    route: 'Dashboard',\n    desktopOnly: true,\n  },\n`,
 		replace:
 			`    route: 'Dashboard',\n    desktopOnly: true,\n  },\n` +
-			pages
+			sidebarPages
 				.map((page) => `  { label: '${page.label}', icon: ${iconName(page)}, route: '${page.route}', desktopOnly: true },\n`)
 				.join(''),
 	},
@@ -67,6 +88,28 @@ const PAGE_EDITS = [
 						`  {\n    path: '${page.path}',\n    name: '${page.route}',\n    component: () => import('@/revops/${page.component}'),\n  },\n`,
 				)
 				.join(''),
+	},
+	{
+		name: 'settings: imports',
+		file: 'src/components/Settings/Settings.vue',
+		find: `import SlaConfig from './Sla/SlaConfig.vue'\n`,
+		replace:
+			`import SlaConfig from './Sla/SlaConfig.vue'\n` +
+			`import { defineAsyncComponent as revopsAsync } from 'vue'\n` +
+			`import RevopsSettingsPane from '@/revops/components/SettingsPane.vue'\n` +
+			settingsPages.map(settingsPane).join(''),
+	},
+	{
+		name: 'settings: RevOps group',
+		file: 'src/components/Settings/Settings.vue',
+		find: `  return _tabs.filter((tab) => {\n`,
+		replace:
+			`  _tabs.push({\n    label: __('RevOps'),\n    items: [\n` +
+			settingsPages.map(settingsItem).join('') +
+			`    ],\n` +
+			`    condition: () => (window.revops_roles || []).some((role) => ${JSON.stringify([...new Set(settingsPages.flatMap((page) => page.roles || ['System Manager']))])}.includes(role)),\n` +
+			`  })\n\n` +
+			`  return _tabs.filter((tab) => {\n`,
 	},
 ]
 

@@ -11,7 +11,6 @@ from frappe.utils import cint, flt
 DEFAULTS = {
 	"max_contact_attempts": 5,
 	"discount_approval_threshold": 10,
-	"winback_days": 90,
 	"hosting_term_months": 12,
 	"renewal_notice_days": 30,
 	"commission_base": "Implementation Fee",

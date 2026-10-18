@@ -6,6 +6,7 @@ customers/{id}:uploadClickConversions), GA4 Data API v1beta runReport, Search
 Console searchanalytics.query, YouTube Analytics v2 reports.query.
 """
 
+import hmac
 from datetime import datetime
 from urllib.parse import quote
 
@@ -13,34 +14,17 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt
 
-from ob_revops.marketing import http, organic, spend
-from ob_revops.marketing.connectors import cached_token, digits, require, secret
+from ob_revops.marketing import http, oauth, organic, spend
+from ob_revops.marketing.connectors import digits, require, secret
 from ob_revops.marketing.http import PlatformError
 
-TOKEN_URL = "https://oauth2.googleapis.com/token"
 ADS_VERSION = "v25"
 ADS_BASE = f"https://googleads.googleapis.com/{ADS_VERSION}"
 
 
 def access_token(integration):
-	refresh_token = secret(integration, "refresh_token", required=False)
-	if not refresh_token:
-		return secret(integration, "access_token")
-
-	def fetch():
-		response = http.request(
-			"POST",
-			TOKEN_URL,
-			data={
-				"client_id": secret(integration, "client_id"),
-				"client_secret": secret(integration, "client_secret"),
-				"refresh_token": refresh_token,
-				"grant_type": "refresh_token",
-			},
-		)
-		return response["access_token"], response.get("expires_in")
-
-	return cached_token(f"google:{integration.name}", fetch)
+	"""From the person who pressed Connect (marketing.oauth); Frappe refreshes it."""
+	return oauth.token(integration)
 
 
 # --- Ads spend -----------------------------------------------------------------
@@ -128,7 +112,7 @@ def receive_lead_form(payload):
 
 	integration = frappe.get_doc("RevOps Integration", "Google Ads") if frappe.db.exists("RevOps Integration", "Google Ads") else None
 	expected = secret(integration, "webhook_key", required=False) if integration else None
-	if not expected or cstr(payload.get("google_key")) != expected:
+	if not expected or not hmac.compare_digest(cstr(payload.get("google_key")), expected):
 		frappe.throw(_("Unknown webhook key."), frappe.AuthenticationError)
 	if payload.get("is_test"):
 		return {"lead": None, "test": True}
@@ -168,6 +152,7 @@ def upload_conversion(integration, event, action, identity):
 		"conversionDateTime": event.happened_at.strftime("%Y-%m-%d %H:%M:%S") + _offset(),
 		"conversionValue": flt(event.value),
 		"currencyCode": "INR",
+		# conversions.send stops anyone without consent; personalisation was never asked.
 		"consent": {"adUserData": "GRANTED", "adPersonalization": "DENIED"},
 		"userIdentifiers": [{"hashedEmail": h} for h in identity["emails"]] + [{"hashedPhoneNumber": h} for h in identity["phones"]],
 	}
@@ -176,7 +161,7 @@ def upload_conversion(integration, event, action, identity):
 	response = http.request(
 		"POST",
 		f"{ADS_BASE}/customers/{customer}:uploadClickConversions",
-		json={"conversions": [conversion], "partialFailure": True},
+		json={"conversions": [conversion], "partialFailure": True, "validateOnly": bool(cint(integration.get("test_mode")))},
 		headers=ads_headers(integration),
 	)
 	if response.get("partialFailureError"):
@@ -226,23 +211,45 @@ def sync_ga4(integration, start, end):
 # --- Search Console -----------------------------------------------------------
 
 
+# The API's largest page; a 90-day backfill by date and page easily passes 1,000 rows.
+SEARCH_CONSOLE_PAGE = 25000
+
+
 def sync_search_console(integration, start, end):
 	site = require(integration, "property_id")
 	headers = {"Authorization": f"Bearer {access_token(integration)}"}
 	count = 0
 	for dimension in ("query", "page"):
-		response = http.request(
-			"POST",
-			f"https://www.googleapis.com/webmasters/v3/sites/{quote(site, safe='')}/searchAnalytics/query",
-			json={"startDate": str(start), "endDate": str(end), "dimensions": ["date", dimension], "rowLimit": 1000, "type": "web"},
-			headers=headers,
-		)
 		rows = [
 			(row["keys"][0], dimension, row["keys"][1], {m: row.get(m, 0) for m in ("clicks", "impressions", "ctr", "position")})
-			for row in response.get("rows", [])
+			for row in _search_console_rows(site, start, end, dimension, headers)
 		]
 		count += organic.upsert_many("Search Console", rows)
 	return count
+
+
+def _search_console_rows(site, start, end, dimension, headers):
+	"""Every row, page by page: a capped request silently drops the rest."""
+	rows, start_row = [], 0
+	while True:
+		response = http.request(
+			"POST",
+			f"https://www.googleapis.com/webmasters/v3/sites/{quote(site, safe='')}/searchAnalytics/query",
+			json={
+				"startDate": str(start),
+				"endDate": str(end),
+				"dimensions": ["date", dimension],
+				"rowLimit": SEARCH_CONSOLE_PAGE,
+				"startRow": start_row,
+				"type": "web",
+			},
+			headers=headers,
+		)
+		batch = response.get("rows", [])
+		rows += batch
+		if len(batch) < SEARCH_CONSOLE_PAGE:
+			return rows
+		start_row += SEARCH_CONSOLE_PAGE
 
 
 # --- YouTube Analytics --------------------------------------------------------

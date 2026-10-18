@@ -1,28 +1,39 @@
-"""Leads arriving from outside: onebook.app forms, WhatsApp click-to-chat, event
-quick capture, and the platform lead forms (through `create_inbound_lead`).
+"""Leads arriving from outside: onebook.app forms and the platform lead forms
+(through `create_inbound_lead`). CRM's own forms are `web_forms`; WhatsApp chats
+are onechat's, attributed by `onechat_bridge`.
 
 Every path ends in `create_inbound_lead`, so channel, campaign, offer, touch and
 consent are filled the same way whoever sends the lead, and a person we already
 have is never created twice — the new interest is noted on their lead instead.
 """
 
-import re
-from urllib.parse import quote
-
 import frappe
 from frappe import _
 from frappe.utils import cint, cstr, get_datetime, now_datetime, validate_email_address
 
+from ob_revops import defaults
 from ob_revops.marketing import touch as touch_rules
 
 RATE_LIMIT = 10
 RATE_WINDOW = 3600
-RATE_BUCKETS = ("form", "whatsapp")
+RATE_BUCKETS = ("form", "followup")
+FOLLOWUP_WINDOW = 3600
+FOLLOWUP_FIELDS = ("custom_company_size_meta", "custom_current_system", "industry")
 PERSON_FIELDS = ("first_name", "last_name", "email", "mobile_no", "organization", "job_title", "website", "heard_about_us")
+# Lead fields the site may set; atom's own custom_* are taken only where the site has them.
+FORM_DETAILS = (
+	"custom_lead_type",
+	"custom_form_type",
+	"custom_cta",
+	"custom_company_size_meta",
+	"custom_current_system",
+	"industry",
+	"fbc",
+	"fbp",
+)
 # A field real visitors never see; bots fill every input they find.
 HONEYPOT = "nickname"
 DEFAULT_OFFER = "Contact Form"
-WHATSAPP_REF = re.compile(r"\bOB-[A-Z0-9]{6}\b")
 
 
 # --- onebook.app forms -------------------------------------------------------
@@ -30,9 +41,61 @@ WHATSAPP_REF = re.compile(r"\bOB-[A-Z0-9]{6}\b")
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def submit_lead(**data):
-	"""Endpoint for onebook.app forms (see public/js/ob_capture.js)."""
+	"""Endpoint for onebook.app forms (see public/js/ob_capture.js). The answer is the
+	same whether or not we already know the person, so the form can't be used to
+	look up who is a lead. `followup` lets a multi-step form add its later answers
+	with `add_followup`."""
 	data.pop("cmd", None)
-	return create_from_form(data, ip=frappe.local.request_ip)
+	result = create_from_form(data, ip=frappe.local.request_ip)
+	return {"received": True, "followup": make_followup_token(result.get("lead"))}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def add_followup(token, message=None, **details):
+	"""A multi-step form's later answers: noted on the lead, and the ICP inputs filled
+	where still empty. One use per token; the answer never says whether it matched."""
+	check_rate(frappe.local.request_ip, "followup")
+	key = _followup_key(token)
+	lead = frappe.cache.get_value(key)
+	frappe.cache.delete_value(key)
+	if lead and frappe.db.exists("CRM Lead", lead):
+		fill_followup(lead, message, details)
+	return {"received": True}
+
+
+def make_followup_token(lead):
+	"""Issued for every submission, matched or not, so the answer looks the same."""
+	token = frappe.generate_hash(length=32)
+	if lead:
+		frappe.cache.set_value(_followup_key(token), lead, expires_in_sec=FOLLOWUP_WINDOW)
+	return token
+
+
+def fill_followup(lead, message, details):
+	"""Saved, not db_set, so the ICP fit rules see the new inputs."""
+	doc = frappe.get_doc("CRM Lead", lead)
+	empty = {field: value for field, value in form_details(details, FOLLOWUP_FIELDS).items() if _unanswered(doc, field)}
+	if empty:
+		doc.update(empty)
+		doc.save(ignore_permissions=True)
+	if cstr(message).strip():
+		doc.add_comment(
+			"Comment", _("Form follow-up: {0}").format(frappe.utils.escape_html(cstr(message)[:4000]))
+		)
+
+
+def _unanswered(doc, fieldname):
+	"""Frappe gives a select without a default its first option, so every lead starts
+	at "1-10" staff; that is no answer."""
+	field = doc.meta.get_field(fieldname)
+	if field.fieldtype == "Select" and not field.default:
+		return doc.get(fieldname) in (None, "", (field.options or "").split("\n")[0])
+	return not doc.get(fieldname)
+
+
+def _followup_key(token):
+	# set_value and get_value add the site prefix themselves.
+	return f"ob_revops:capture:followup:{cstr(token)[:64]}"
 
 
 def create_from_form(data, ip):
@@ -48,7 +111,33 @@ def create_from_form(data, ip):
 		offer=offer,
 		consent=(cint(data.get("consent")), data.get("consent_text")),
 		message=data.get("message"),
+		extra=form_details(data),
 	)
+
+
+def form_details(data, fields=FORM_DETAILS):
+	"""The site's answers as CRM values. A value CRM can't hold (a select option or a
+	linked record it doesn't have) is dropped, not refused: the lead still gets in."""
+	meta = frappe.get_meta("CRM Lead")
+	details = {}
+	for fieldname in fields:
+		field, value = meta.get_field(fieldname), cstr(data.get(fieldname)).strip()[:140]
+		if fieldname == "industry":
+			value = defaults.WEBSITE_INDUSTRY_MAP.get(value, value)
+		if field and value and _fits(field, value):
+			details[fieldname] = value
+	band = defaults.WEBSITE_TEAM_SIZE_MAP.get(cstr(data.get("custom_company_size_meta")).strip())
+	if band:
+		details["no_of_employees"] = band
+	return details
+
+
+def _fits(field, value):
+	if field.fieldtype == "Select":
+		return value in (field.options or "").split("\n")
+	if field.fieldtype == "Link":
+		return bool(frappe.db.exists(field.options, value))
+	return True
 
 
 def _person(data):
@@ -113,6 +202,7 @@ def create_inbound_lead(
 		**person,
 		**{field: last_touch.get(field) for field in touch_rules.TOUCH_FIELDS if last_touch.get(field)},
 		"source": source or touch_rules.channel_for(first_touch),
+		"referral_partner": touch_rules.partner_for(first_touch) or touch_rules.partner_for(last_touch),
 		"campaign": campaign,
 		"offer": offer,
 		"first_touch_on": _when(first_touch.get("at")),
@@ -176,100 +266,6 @@ def reset_rate_limit(ip):
 
 def _rate_key(ip, bucket):
 	return frappe.cache.make_key(f"ob_revops:capture:{bucket}:{ip or 'unknown'}")
-
-
-# --- WhatsApp click-to-chat --------------------------------------------------
-
-
-@frappe.whitelist(allow_guest=True, methods=["POST"])
-def whatsapp_click(**data):
-	"""The snippet calls this when a visitor clicks a WhatsApp button, then opens the
-	returned wa.me link. The reference in the prefilled text ties the chat that
-	follows back to this visit's touch data."""
-	data.pop("cmd", None)
-	return record_whatsapp_click(data, ip=frappe.local.request_ip)
-
-
-def record_whatsapp_click(data, ip):
-	check_rate(ip, "whatsapp")
-	ref = "OB-" + frappe.generate_hash(length=6).upper()
-	frappe.get_doc(
-		{
-			"doctype": "WhatsApp Click",
-			"ref": ref,
-			"touch": frappe.as_json(touch_rules.clean_touch(data.get("touch"))),
-			"page": cstr(data.get("page"))[:500],
-		}
-	).insert(ignore_permissions=True)
-	number = re.sub(r"\D", "", cstr(frappe.db.get_single_value("FCRM Settings", "whatsapp_number")))
-	text = _("Hi OneBook, I'd like to know more. (Ref: {0})").format(ref)
-	return {"ref": ref, "url": f"https://wa.me/{number}?text={quote(text)}"}
-
-
-def lead_from_whatsapp(phone, text, profile_name=None):
-	"""The lead for a WhatsApp conversation: the existing one for this number, or a
-	new WhatsApp lead carrying the touch data of the click that opened the chat."""
-	match = WHATSAPP_REF.search(cstr(text))
-	click = frappe.db.get_value("WhatsApp Click", match.group(0), ["name", "touch", "page"], as_dict=True) if match else None
-	last_touch = touch_rules.clean_touch(click.touch) if click else {}
-	if click and click.page and not last_touch.get("landing_page"):
-		last_touch["landing_page"] = click.page
-	result = create_inbound_lead(
-		{"first_name": cstr(profile_name).strip() or "WhatsApp", "mobile_no": cstr(phone)},
-		last_touch=last_touch,
-		offer="WhatsApp Chat",
-		source="WhatsApp",
-	)
-	if click:
-		frappe.db.set_value("WhatsApp Click", click.name, "lead", result["lead"])
-	return result["lead"]
-
-
-def whatsapp_message_after_insert(doc, method=None):
-	"""Hooked on frappe_whatsapp's WhatsApp Message: an incoming chat from a number
-	CRM doesn't know becomes a lead."""
-	if doc.get("type") != "Incoming" or doc.get("reference_name"):
-		return
-	lead = lead_from_whatsapp(doc.get("from"), doc.get("message"), doc.get("profile_name"))
-	frappe.db.set_value(doc.doctype, doc.name, {"reference_doctype": "CRM Lead", "reference_name": lead})
-
-
-# --- events ------------------------------------------------------------------
-
-
-@frappe.whitelist(methods=["POST"])
-def event_capture(first_name, mobile_no=None, email=None, last_name=None, organization=None, job_title=None, campaign=None, notes=None, offer=None):
-	"""Quick capture at an exhibition or event, from a phone. The person capturing
-	owns the lead so the follow-up lands in their My Day."""
-	frappe.has_permission("CRM Lead", "create", throw=True)
-	person = _person(
-		{"first_name": first_name, "last_name": last_name, "email": email, "mobile_no": mobile_no, "organization": organization, "job_title": job_title}
-	)
-	result = create_inbound_lead(
-		person,
-		offer=_offer(offer),
-		source="Exhibition / Event",
-		campaign=campaign or None,
-		message=None,
-		extra={"lead_owner": frappe.session.user},
-	)
-	if notes:
-		frappe.get_doc(
-			{"doctype": "FCRM Note", "title": _("Met at event"), "content": frappe.utils.escape_html(notes), "reference_doctype": "CRM Lead", "reference_docname": result["lead"]}
-		).insert(ignore_permissions=True)
-	return result
-
-
-@frappe.whitelist()
-def event_campaigns():
-	"""Campaigns an event capture can be filed under: live or planned event campaigns first."""
-	return frappe.get_all(
-		"UTM Campaign",
-		filters={"campaign_status": ["in", ["Live", "Planned"]]},
-		fields=["name", "channel", "campaign_status"],
-		order_by="campaign_status asc, modified desc",
-		limit=50,
-	)
 
 
 # --- Meta lead forms (CRM's own sync) ----------------------------------------

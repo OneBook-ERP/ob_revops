@@ -9,9 +9,10 @@ payroll and HR details, so it stays a deliberate step in Desk.
 import frappe
 from frappe import _
 
+from ob_revops.foundations.roles import SALES_MANAGERS, require_role
+
 TEAM_ROLES = ("Sales User", "Sales Manager", "Marketing User", "Marketing Manager")
 MY_DAY_ROLES = ("Sales User", "Projects User")
-MANAGER_ROLES = ("Sales Manager", "System Manager")
 
 
 @frappe.whitelist()
@@ -98,5 +99,4 @@ def _roles_of(users):
 
 
 def _assert_manager():
-	if not set(MANAGER_ROLES) & set(frappe.get_roles()):
-		frappe.throw(_("Only Sales Managers and System Managers can manage the team."), frappe.PermissionError)
+	require_role(SALES_MANAGERS, _("Only Sales Managers and System Managers can manage the team."))

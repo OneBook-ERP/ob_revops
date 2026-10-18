@@ -111,3 +111,34 @@ class TestMarketing(InsightsCase):
 		self.assertFalse(result["has_spend_data"])
 		self.assertIsNone(result["platforms"])
 		self.assertTrue(result["notes"])
+
+
+class TestOrganic(InsightsCase):
+	def organic(self, platform, entity_type, entity, values, day="2026-07-10"):
+		for metric, value in values.items():
+			frappe.get_doc(
+				{"doctype": "Organic Metric Daily", "date": day, "platform": platform, "entity_type": entity_type,
+				 "entity": entity, "metric": metric, "value": value}
+			).insert(ignore_permissions=True)
+
+	def search_row(self):
+		rows = Marketing(self.scope()).build()["organic"]["rows"]
+		return row(rows, "platform", "Search Console")
+
+	def test_search_clicks_are_counted_once_not_per_page_and_per_query(self):
+		frappe.db.delete("Organic Metric Daily", {"platform": "Search Console"})
+		self.organic("Search Console", "page", "/pricing", {"clicks": 30, "impressions": 1000, "position": 4})
+		self.organic("Search Console", "page", "/erp", {"clicks": 10, "impressions": 3000, "position": 12})
+		self.organic("Search Console", "query", "erpnext partner", {"clicks": 25, "impressions": 900, "position": 3})
+		search = self.search_row()
+		self.assertEqual(search["headline"], 40)
+		self.assertEqual(search["metrics"]["impressions"], 4000)
+
+	def test_ctr_and_position_are_worked_out_not_added(self):
+		frappe.db.delete("Organic Metric Daily", {"platform": "Search Console"})
+		self.organic("Search Console", "page", "/pricing", {"clicks": 30, "impressions": 1000, "ctr": 0.03, "position": 4})
+		self.organic("Search Console", "page", "/erp", {"clicks": 10, "impressions": 3000, "ctr": 0.003, "position": 12})
+		metrics = self.search_row()["metrics"]
+		self.assertAlmostEqual(metrics["ctr"], 0.01)
+		self.assertEqual(metrics["position"], 10.0)
+		self.assertEqual(self.search_row()["details"], "impressions 4,000 · CTR 1.0% · avg position 10.0")

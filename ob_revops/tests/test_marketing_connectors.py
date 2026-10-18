@@ -1,5 +1,6 @@
 """Connectors against recorded platform responses. No test here reaches a platform."""
 
+from unittest.mock import patch
 from urllib.parse import unquote
 
 import frappe
@@ -9,7 +10,7 @@ from ob_revops.marketing import sync
 from ob_revops.marketing.connectors import apollo, google
 from ob_revops.tests.marketing_fakes import FakePlatform, ensure_rate, fixture, integration
 
-GOOGLE_OAUTH = {"client_id": "cid", "client_secret": "csecret", "refresh_token": "rtoken"}
+GOOGLE_OAUTH = {"connected_token": "ya29.test-token"}
 
 
 def unique():
@@ -54,8 +55,14 @@ class TestGoogleAds(ConnectorCase):
 		self.assertEqual(status, "Failed")
 		self.assertIn("DEVELOPER_TOKEN_NOT_APPROVED", error)
 
-	def test_missing_credentials_fail_the_run_with_a_clear_message(self):
-		integration("Google Ads", account_id="1234567890")
+	def test_a_platform_nobody_connected_fails_the_run_saying_connect(self):
+		integration("Google Ads", account_id="1234567890", developer_token="dev")
+		with FakePlatform([]).patch():
+			log = sync.run("Google Ads", "spend")
+		self.assertIn("connect Google", frappe.db.get_value("RevOps Sync Log", log, "error"))
+
+	def test_a_missing_developer_token_fails_the_run_saying_set(self):
+		integration("Google Ads", account_id="1234567890", **GOOGLE_OAUTH)
 		with FakePlatform([]).patch():
 			log = sync.run("Google Ads", "spend")
 		self.assertIn("set", frappe.db.get_value("RevOps Sync Log", log, "error"))
@@ -92,6 +99,27 @@ class TestGoogleOrganic(ConnectorCase):
 			"Organic Metric Daily", {"platform": "GA4", "entity": "Organic Search", "metric": "sessions", "date": "2026-10-06"}, "value"
 		)
 		self.assertEqual(value, 120)
+
+	def test_a_daily_run_rereads_the_integrations_window(self):
+		integration("Search Console", property_id="sc-domain:onebook.app", **GOOGLE_OAUTH)
+		fake = FakePlatform([("POST", "searchAnalytics/query", "search_console_query.json")])
+		with fake.patch():
+			sync.run("Search Console", "organic", end="2026-10-10")
+		self.assertEqual(fake.called("searchAnalytics/query")[0]["json"]["startDate"], "2026-10-08")
+
+	def test_search_console_reads_every_page_of_rows(self):
+		integration("Search Console", property_id="sc-domain:onebook.app", **GOOGLE_OAUTH)
+
+		def answer(url, params, body):
+			if body["startRow"] == 0:
+				return {"rows": [{"keys": ["2026-10-06", f"/p{i}"], "clicks": 1} for i in range(3)]}
+			return {"rows": [{"keys": ["2026-10-06", "/last"], "clicks": 1}]}
+
+		fake = FakePlatform([("POST", "searchAnalytics/query", answer)])
+		with patch("ob_revops.marketing.connectors.google.SEARCH_CONSOLE_PAGE", 3), fake.patch():
+			sync.run("Search Console", "organic", "2026-10-06", "2026-10-06")
+		self.assertEqual(frappe.db.count("Organic Metric Daily", {"platform": "Search Console", "entity_type": "page", "entity": "/last", "metric": "clicks"}), 1)
+		self.assertEqual(len(fake.called("searchAnalytics/query")), 4)
 
 	def test_search_console_rows_keep_query_clicks_and_position(self):
 		integration("Search Console", property_id="sc-domain:onebook.app", **GOOGLE_OAUTH)
@@ -154,7 +182,7 @@ class TestLinkedIn(ConnectorCase):
 
 	def test_ad_analytics_uses_versioned_rest_and_names_campaigns(self):
 		ensure_rate("EUR", 92.0)
-		integration("LinkedIn Ads", account_id="508123", access_token="tok", api_version="202609")
+		integration("LinkedIn Ads", account_id="508123", connected_token="tok", api_version="202609")
 		fake = FakePlatform(self.linkedin())
 		with fake.patch():
 			sync.run("LinkedIn Ads", "spend", "2026-10-07", "2026-10-07")
@@ -168,7 +196,7 @@ class TestLinkedIn(ConnectorCase):
 		self.assertAlmostEqual(row.spend_inr, 85.2 * 92.0, places=2)
 
 	def test_lead_gen_responses_become_linkedin_leads_once(self):
-		integration("LinkedIn Ads", account_id="508123", access_token="tok")
+		integration("LinkedIn Ads", account_id="508123", connected_token="tok")
 		frappe.db.delete("CRM Lead", {"platform_lead_id": "linkedin:e5c2a9e7-1111-2222-3333-abcdefabcdef"})
 		frappe.db.delete("CRM Lead", {"email": "lars.nielsen@dk-example.com"})
 		with FakePlatform(self.linkedin()).patch():
@@ -179,7 +207,7 @@ class TestLinkedIn(ConnectorCase):
 		self.assertEqual((leads[0].first_name, leads[0].organization, leads[0].source, leads[0].marketing_consent), ("Lars", "Nordic Pumps ApS", "LinkedIn Ads", 1))
 
 	def test_page_statistics_write_impressions_and_follower_gains(self):
-		integration("LinkedIn Page", property_id="7788", access_token="tok")
+		integration("LinkedIn Page", property_id="7788", connected_token="tok")
 		with FakePlatform(self.linkedin()).patch():
 			sync.run("LinkedIn Page", "organic", "2026-10-06", "2026-10-06")
 		self.assertEqual(frappe.db.get_value("Organic Metric Daily", {"platform": "LinkedIn Page", "metric": "impressionCount"}, "value"), 950)

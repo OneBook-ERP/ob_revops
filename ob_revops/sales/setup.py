@@ -42,9 +42,65 @@ SIDE_PANEL = {
 		"label": "Cadence & Partner",
 		"name": "ob_sales_section",
 		"opened": True,
-		"columns": [{"name": "ob_sales_column", "fields": ["contact_attempts", "referral_partner", "referred_by_customer"]}],
+		"columns": [
+			{
+				"name": "ob_sales_column",
+				"fields": ["contact_attempts", "referral_partner", "referred_by_customer"],
+			}
+		],
 	},
 }
+
+# The partner page reuses CRM's side panel, which reads a Side Panel layout like a
+# lead's; made once, then edited in CRM like any other layout.
+PARTNER_SIDE_PANEL = [
+	{
+		"label": "Partnership",
+		"name": "partnership_section",
+		"opened": True,
+		"columns": [
+			{
+				"name": "partnership_column",
+				"fields": [
+					"partner_category",
+					"partner_kind",
+					"profession",
+					"partner_status",
+					"partner_owner",
+					"referral_code",
+				],
+			}
+		],
+	},
+	{
+		"label": "Payout",
+		"name": "payout_section",
+		"opened": True,
+		"columns": [
+			{
+				"name": "payout_column",
+				"fields": [
+					"payout_basis",
+					"commission_rate",
+					"payout_amount",
+					"agreement_signed_on",
+					"agreement_valid_until",
+				],
+			}
+		],
+	},
+	{
+		"label": "Contact",
+		"name": "contact_section",
+		"opened": True,
+		"columns": [
+			{
+				"name": "contact_column",
+				"fields": ["partner_email", "partner_mobile", "territory", "crm_organization", "crm_lead"],
+			}
+		],
+	},
+]
 
 FORM_SCRIPTS = {
 	"CRM Deal": """class CRMDeal {
@@ -66,6 +122,14 @@ FORM_SCRIPTS = {
 		if (this.doc.__newDocument) return
 		this.actions.push({ label: __('Log call attempt'), onClick: () => this.logAttempt() })
 		this.actions.push({ label: __('Copy demo booking link'), onClick: () => this.copyBookingLink() })
+		if (this.doc.custom_lead_type === 'Partner') {
+			this.actions.push({ label: __('Make partner'), onClick: () => this.makePartner() })
+		}
+	}
+	makePartner() {
+		call('ob_revops.sales.partners.make_partner', { lead: this.doc.name }).then((partner) =>
+			router.push({ name: 'Partners', params: { partner } }),
+		)
 	}
 	logAttempt() {
 		call('ob_revops.sales.cadence.log_attempt', { lead: this.doc.name }).then((r) => {
@@ -84,6 +148,7 @@ def after_migrate():
 	ensure_bridge_fields()
 	ensure_project_template()
 	ensure_side_panels()
+	ensure_partner_side_panel()
 	ensure_form_scripts()
 
 
@@ -96,7 +161,9 @@ def ensure_project_template():
 			doctype="Task", subject=subject, is_template=1, start=start, duration=duration
 		).insert(ignore_permissions=True)
 		rows.append({"task": task.name, "subject": subject})
-	frappe.get_doc(doctype="Project Template", name=DEFAULT_TEMPLATE, tasks=rows).insert(ignore_permissions=True)
+	frappe.get_doc(doctype="Project Template", name=DEFAULT_TEMPLATE, tasks=rows).insert(
+		ignore_permissions=True
+	)
 
 
 def ensure_side_panels():
@@ -107,6 +174,26 @@ def ensure_side_panels():
 		if layout is None or any(s.get("name") == section["name"] for s in layout):
 			continue
 		_save_layout(f"{doctype}-Side Panel", [*layout, section])
+
+
+def ensure_partner_side_panel():
+	from ob_revops.setup import _load_layout, _save_layout, add_fields
+
+	name = "Sales Partner-Side Panel"
+	if frappe.db.exists("CRM Fields Layout", name):
+		# The referral code is the utm_source on the partner's links (marketing.touch).
+		layout = _load_layout(name)
+		if layout is not None and add_fields(layout, [("referral_code", "partner_owner")]):
+			_save_layout(name, layout)
+		return
+	frappe.get_doc(
+		{
+			"doctype": "CRM Fields Layout",
+			"dt": "Sales Partner",
+			"type": "Side Panel",
+			"layout": frappe.as_json(PARTNER_SIDE_PANEL),
+		}
+	).insert(ignore_permissions=True)
 
 
 def ensure_form_scripts():
