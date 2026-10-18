@@ -56,7 +56,28 @@ def drop_retired_menu_items():
 
 
 def ensure_custom_fields():
-	create_custom_fields(get_custom_fields(), update=True)
+	fields = get_custom_fields()
+	drop_shadowed_custom_fields(fields)
+	create_custom_fields(fields, update=True)
+
+
+def drop_shadowed_custom_fields(doctypes):
+	"""Drop Custom Fields that a later release made standard on the same doctype.
+
+	The doctype then holds the field twice and every Custom Field saved on it fails
+	validation. Seen on Email Template: CRM's install added `reference_doctype`,
+	which Frappe v16 now ships (frappe#39559), so installing ob_revops on a site
+	whose CRM predates that broke. Only the duplicate definition goes; the column
+	and its data stay, now described by the standard field.
+	"""
+	for doctype in doctypes:
+		standard = set(frappe.get_all("DocField", filters={"parent": doctype}, pluck="fieldname"))
+		shadowed = frappe.get_all(
+			"Custom Field", filters={"dt": doctype, "fieldname": ["in", list(standard) or [""]]}, pluck="name"
+		)
+		if shadowed:
+			frappe.db.delete("Custom Field", {"name": ["in", shadowed]})
+			frappe.clear_cache(doctype=doctype)
 
 
 def ensure_records():
