@@ -7,7 +7,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { AxisChart } from 'frappe-ui'
+import { AxisChart } from '@/revops/compat'
 
 const props = defineProps({
 	title: { type: String, required: true },

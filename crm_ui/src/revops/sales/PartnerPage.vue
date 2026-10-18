@@ -79,7 +79,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Avatar, Breadcrumbs, Button, createResource, Dropdown, ListView, Tabs, Tooltip, toast } from 'frappe-ui'
+import { Avatar, Breadcrumbs, Button, createResource, Dropdown, Tabs, Tooltip, toast } from 'frappe-ui'
+import { ListView } from '@/revops/compat'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import Resizer from '@/components/Resizer.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'

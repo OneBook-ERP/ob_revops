@@ -50,7 +50,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { FunnelChart } from 'frappe-ui'
+import { FunnelChart } from '@/revops/compat'
 import { pct } from '../format'
 import BarChart from '../parts/BarChart.vue'
 import DataTable from '../parts/DataTable.vue'
