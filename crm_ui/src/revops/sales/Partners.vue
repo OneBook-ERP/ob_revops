@@ -14,7 +14,7 @@
 		<div class="flex flex-wrap items-center gap-2 px-3 pb-3 pt-3 sm:px-5">
 			<div class="w-56">
 				<FormControl v-model="search" type="text" :placeholder="tab === 'Partners' ? __('Search partners') : __('Search partner leads')">
-					<template #prefix><FeatherIcon name="search" class="h-4 w-4 text-ink-gray-5" /></template>
+					<template #prefix><LucideSearch class="h-4 w-4 text-ink-gray-5" /></template>
 				</FormControl>
 			</div>
 			<template v-if="tab === 'Partners'">
@@ -70,7 +70,7 @@
 		</ListView>
 
 		<div v-else class="flex flex-1 flex-col items-center justify-center gap-3 text-ink-gray-5">
-			<FeatherIcon name="users" class="h-10 w-10" />
+			<LucideUsers class="h-10 w-10" />
 			<p class="text-lg">{{ emptyLabel }}</p>
 		</div>
 		<p v-if="makeError" class="px-5 pb-3 text-sm text-ink-red-4" role="alert">{{ makeError }}</p>
@@ -90,7 +90,10 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Avatar, Breadcrumbs, Button, Dialog, FeatherIcon, FormControl, ListHeader, ListRow, ListRowItem, ListRows, ListView, TabButtons } from 'frappe-ui'
+import { Avatar, Breadcrumbs, Button, Dialog, FormControl, TabButtons } from 'frappe-ui'
+import LucideSearch from '~icons/lucide/search'
+import LucideUsers from '~icons/lucide/users'
+import { ListHeader, ListRow, ListRowItem, ListRows, ListView } from '@/revops/compat'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { call } from '../api'

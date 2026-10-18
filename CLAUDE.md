@@ -43,6 +43,13 @@ CRM's own context. Consequences worth knowing:
 - New CRM-side pages go under `crm_ui/src/revops/` and import CRM's own pieces
   (`@/components/LayoutHeader.vue`) for the native look; frappe-ui is CRM's
   pinned version.
+- **Press deploys CRM `main`, which can be ahead of this bench.** CRM 1.88 moved
+  to frappe-ui 1.0.0-rc.2, which dropped `FeatherIcon` and moved the ListView
+  family and charts to `frappe-ui/experimental`; the Press build failed on it.
+  Import moved pieces from `@/revops/compat`, icons from `~icons/lucide/*`. Before
+  pushing frontend changes, also build against CRM `main`: clone it, `yarn install`
+  in its `frontend/`, then `OB_REVOPS_CRM_FRONTEND=<clone>/frontend node
+  crm_ui/build.mjs` (rebuild normally afterwards; it writes the same output).
 
 **My Day shares its hours with ob_projects.** CRM blocks are `OB Time Entry`
 rows with `reference_doctype`/`reference_name`/`reference_url` (ob_projects' fields)
