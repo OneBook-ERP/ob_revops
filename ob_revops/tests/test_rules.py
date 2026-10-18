@@ -45,9 +45,9 @@ class TestLeadRules(IntegrationTestCase):
 			lead = make_lead(source="Cold Call")
 		self.assertFalse(lead.offer)
 
-	def test_facebook_sync_leads_land_as_meta_ads_with_the_lead_form_offer(self):
+	def test_facebook_sync_leads_keep_the_facebook_source(self):
 		lead = make_lead(source="Facebook")
-		self.assertEqual((lead.source, lead.offer), ("Meta Ads", "Meta Lead Form"))
+		self.assertEqual(lead.source, "Facebook")
 
 	def test_the_offer_sets_intent_when_none_was_given(self):
 		lead = make_lead(source="Website - Unattributed", offer="Free Trial")

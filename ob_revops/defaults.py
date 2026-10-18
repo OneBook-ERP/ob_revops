@@ -92,13 +92,13 @@ SOURCES = [
 	("Existing Customer", "Existing", 0),
 	("Unattributed", "Unknown", 0),
 	# CRM's Facebook lead sync writes this name literally (lead_syncing/facebook.py),
-	# so the record has to exist; lead.normalise_source turns it into Meta Ads.
+	# so the record has to exist. It stays Facebook: the sync can't tell paid from organic.
 	("Facebook", "Inbound - Paid", 1),
 ]
 
 # Sources CRM's sync writes under a name of its own: source -> (channel, offer).
 # CRM's own forms stamp "Web Form"; one without our campaign is honestly unattributed.
-SOURCE_ALIASES = {"Facebook": ("Meta Ads", "Meta Lead Form"), "Web Form": ("Unattributed", "Contact Form")}
+SOURCE_ALIASES = {"Web Form": ("Unattributed", "Contact Form")}
 
 # (name, intent the offer signals)
 OFFERS = [
@@ -199,3 +199,5 @@ WEBSITE_INDUSTRY_MAP = {
 	"Healthcare": "Health Care",
 	"Consultancy": "Consulting",
 }
+# The /tally page's form names, as the site wrote them into lead comments.
+WEBSITE_FORM_OFFER_MAP = {"free consultation": "Demo Request", "book a demo": "Demo Request", "free process audit": "Process Audit"}

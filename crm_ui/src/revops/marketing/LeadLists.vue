@@ -89,6 +89,7 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Button, FormControl } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import PageTabs from '../components/PageTabs.vue'
@@ -112,7 +113,8 @@ const ERROR_COLUMNS = [
 	{ key: 'error', label: 'Problem' },
 ]
 
-const tab = ref('Import')
+const route = useRoute()
+const tab = ref(TABS.includes(route.query.tab) ? route.query.tab : 'Import')
 const opts = useQuery('ob_revops.marketing.campaigns.get_options', () => ({}))
 const campaignOptions = computed(() => options(opts.data?.campaigns, 'Pick a campaign'))
 

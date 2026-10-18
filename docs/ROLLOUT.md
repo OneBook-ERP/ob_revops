@@ -90,6 +90,17 @@ bench restart
 If `bench build --app ob_revops` prints `CRM override NOT built`, `/crm` keeps
 serving CRM's own page; fix the named edit in `crm_ui/build.mjs` and rebuild.
 
+Then, in the same window, the one-time data cleanup (part of the same go-ahead):
+dry run, read the CSV it names under `private/files/`, then apply.
+
+```bash
+bench --site atom.onebook.app execute ob_revops.foundations.cleanup.run
+bench --site atom.onebook.app execute ob_revops.foundations.cleanup.run --kwargs "{'apply_on': 'atom.onebook.app'}"
+```
+
+It fills empty fields from the site's old comments and copies lead attribution
+to deals; it never sets Nurture revisit dates (owners do), merges or deletes.
+
 ## Verification
 
 1. Counts: leads per status and per source match the dry run; no lead with an

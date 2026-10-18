@@ -138,7 +138,7 @@
 				<pre class="overflow-x-auto rounded-md bg-surface-gray-1 p-3 text-sm">{{ origin }}/api/method/ob_revops.marketing.connectors.google.lead_form_webhook</pre>
 				<p class="mt-2">Use the Google Ads integration's Webhook Key as the key in Google Ads.</p>
 				<h2 class="mt-6 mb-2 text-base font-semibold text-ink-gray-8">Meta lead ads</h2>
-				<p>Use CRM's own Facebook lead sync (CRM settings → Lead Syncing). Then set the Campaign and Offer on each Facebook Lead Form in Desk; synced leads are filed as Meta Ads under them.</p>
+				<p>Use CRM's own Facebook lead sync (CRM settings → Lead Syncing). Then set the Campaign and Offer on each Facebook Lead Form in Desk; synced leads keep the Facebook source and get them.</p>
 			</section>
 		</div>
 	</div>

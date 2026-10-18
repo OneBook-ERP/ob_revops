@@ -21,6 +21,13 @@
 			:rows="data.duplicates.groups"
 			empty="No duplicates found."
 		/>
+		<router-link
+			v-if="data.duplicates.groups.length"
+			:to="{ name: 'Lead Lists', query: { tab: 'Duplicates' } }"
+			class="text-sm text-ink-gray-7 underline underline-offset-2 hover:text-ink-gray-9"
+		>
+			Merge them in Lead Lists → Duplicates
+		</router-link>
 	</Section>
 </template>
 
