@@ -298,10 +298,13 @@ TOUCH_SECTION = {
 		{"name": "revops_touch_column", "fields": ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "landing_page", "referrer"]},
 		{
 			"name": "revops_touch_column_2",
-			"fields": ["first_touch_on", "first_touch_source", "first_touch_medium", "first_touch_campaign", "first_touch_landing_page", "gclid", "fbclid", "li_fat_id"],
+			"fields": ["first_touch_on", "first_touch_source", "first_touch_medium", "first_touch_campaign", "first_touch_landing_page", "gclid", "fbclid", "li_fat_id", "fbc", "fbp"],
 		},
 	],
 }
+
+# Fields added to a section after it was first placed: [(field, anchor it goes after)]
+DATA_FIELDS = [("fbc", "li_fat_id"), ("fbp", "fbc")]
 
 # layout -> [(field, anchor it goes after)]
 QUICK_ENTRY_FIELDS = {"CRM Lead-Quick Entry": [("source", "lead_owner"), ("offer", "source")]}
@@ -320,7 +323,10 @@ def ensure_layouts():
 	for doctype, sections in DATA_SECTIONS.items():
 		name = f"{doctype}-Data Fields"
 		layout = _load_layout(name, tabbed=True)
-		if layout is not None and add_sections(layout, [*sections, TOUCH_SECTION]):
+		if layout is None:
+			continue
+		added = add_sections(layout, [*sections, TOUCH_SECTION])
+		if add_fields(layout, DATA_FIELDS) or added:
 			_save_layout(name, layout)
 
 	for name, wanted in QUICK_ENTRY_FIELDS.items():

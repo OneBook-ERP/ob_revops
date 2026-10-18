@@ -85,6 +85,21 @@ class TestWebsiteCapture(IntegrationTestCase):
 		self.assertEqual(sum("Team 25, on Tally" in c for c in comments), 1)
 		self.assertFalse(any("replayed" in c for c in comments))
 
+	def test_website_answers_map_onto_crms_own_fields_only_where_they_fit(self):
+		exact = self.submit(first_name="Divya", email=unique_email(), custom_company_size_meta="21-50", industry="Trading")
+		straddling = self.submit(first_name="Gopal", email=unique_email(), custom_company_size_meta="5-20", industry="Other")
+		self.assertEqual(frappe.db.get_value("CRM Lead", exact["lead"], ["no_of_employees", "industry"]), ("11-50", "Retail & Wholesale"))
+		# "1-10" is Frappe's implicit first option, not a mapped answer.
+		self.assertEqual(frappe.db.get_value("CRM Lead", straddling["lead"], ["no_of_employees", "industry"]), ("1-10", None))
+
+	def test_a_follow_up_fills_the_fit_inputs_that_are_still_empty(self):
+		frappe.local.request_ip = "test-ip"
+		email = unique_email()
+		token = capture.submit_lead(first_name="Lakshmi", email=email, industry="Education")["followup"]
+		capture.add_followup(token, custom_company_size_meta="21-50", industry="Healthcare")
+		lead = frappe.db.get_value("CRM Lead", {"email": email}, ["no_of_employees", "industry"])
+		self.assertEqual(lead, ("11-50", "Education"))
+
 	def test_a_bot_gets_a_token_that_matches_nothing(self):
 		frappe.local.request_ip = "test-ip"
 		answer = capture.submit_lead(first_name="Bot", email=unique_email(), nickname="x")

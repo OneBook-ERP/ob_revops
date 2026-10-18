@@ -135,3 +135,46 @@ class TestMetaAndLinkedIn(ConversionCase):
 		with FakePlatform([]).patch():
 			self.qualify(lead)
 		self.assertFalse(frappe.db.exists("RevOps Conversion Event", {"reference_name": lead.name, "platform": "LinkedIn Ads"}))
+
+
+class TestQualitySignals(ConversionCase):
+	def test_an_mql_goes_to_meta_with_its_browser_ids(self):
+		integration("Meta Ads", property_id="dataset-1", access_token="tok", conversion_actions="MQL=QualifiedLead")
+		fake = FakePlatform([("POST", "dataset-1/events", "meta_capi_events.json")])
+		with fake.patch():
+			lead = self.lead(marketing_consent=1, lead_temperature="Hot", fbclid="IwAR-click", fbp="fb.1.1700000000000.123", source="Meta Ads")
+		self.assertTrue(lead.mql)
+		user_data = fake.calls[0]["json"]["data"][0]["user_data"]
+		self.assertEqual(user_data["fbp"], "fb.1.1700000000000.123")
+		self.assertRegex(user_data["fbc"], r"^fb\.1\.\d{13}\.IwAR-click$")
+
+	def test_test_mode_uses_metas_test_events_and_is_marked_tested(self):
+		integration("Meta Ads", property_id="dataset-1", access_token="tok", conversion_actions="Qualified=QualifiedLead", test_mode=1, test_event_code="TEST123")
+		lead = self.lead(marketing_consent=1, source="Meta Ads")
+		fake = FakePlatform([("POST", "dataset-1/events", "meta_capi_events.json")])
+		with fake.patch():
+			self.qualify(lead)
+		self.assertEqual(fake.calls[0]["json"]["test_event_code"], "TEST123")
+		self.assertEqual(frappe.db.get_value("RevOps Conversion Event", {"reference_name": lead.name}, "status"), "Tested")
+
+	def test_test_mode_on_google_only_validates(self):
+		integration("Google Ads", conversion_actions="Qualified=555", test_mode=1, **GOOGLE)
+		lead = self.lead(gclid="G-TEST", marketing_consent=1)
+		fake = FakePlatform([("POST", "oauth2", "google_token.json"), ("POST", ":uploadClickConversions", "google_upload_click_conversions.json")])
+		with fake.patch():
+			self.qualify(lead)
+		self.assertIs(fake.called(":uploadClickConversions")[0]["json"]["validateOnly"], True)
+		self.assertEqual(frappe.db.get_value("RevOps Conversion Event", {"reference_name": lead.name}, "status"), "Tested")
+
+	def test_consent_withdrawn_before_sending_stops_the_send(self):
+		integration("Google Ads", conversion_actions="Qualified=555", **GOOGLE)
+		lead = self.lead(gclid="G-LATE", marketing_consent=1)
+		event = frappe.get_doc(
+			{"doctype": "RevOps Conversion Event", "reference_doctype": "CRM Lead", "reference_name": lead.name, "platform": "Google Ads", "event": "Qualified", "status": "Queued"}
+		).insert()
+		frappe.db.set_value("CRM Lead", lead.name, "marketing_consent", 0)
+		fake = FakePlatform([])
+		with fake.patch():
+			conversions.send(event.name)
+		self.assertEqual(fake.calls, [])
+		self.assertEqual(frappe.db.get_value("RevOps Conversion Event", event.name, "status"), "Skipped")

@@ -83,10 +83,24 @@
 							v-if="CONVERSIONS.includes(row.platform)"
 							class="mt-4"
 							type="textarea"
-							label="Conversion events (one per line: Qualified / Demo / Won = platform id)"
+							label="Conversion events (one per line: MQL / Qualified / Demo / Won = platform id)"
 							v-model="forms[row.platform].conversion_actions"
-							placeholder="Qualified = 555&#10;Won = 556"
+							placeholder="MQL = 554&#10;Qualified = 555&#10;Won = 556"
 						/>
+						<div v-if="CONVERSIONS.includes(row.platform)" class="mt-4 grid gap-4 sm:grid-cols-3">
+							<FormControl
+								type="checkbox"
+								label="Test mode"
+								v-model="forms[row.platform].test_mode"
+								description="Meta test events, Google validate-only; marked Tested. LinkedIn sends nothing."
+							/>
+							<FormControl
+								v-if="row.platform === 'Meta Ads' && forms[row.platform].test_mode"
+								label="Meta test event code"
+								v-model="forms[row.platform].test_event_code"
+								description="Events Manager > Test events."
+							/>
+						</div>
 						<p v-if="PROVIDER_OF[row.platform]" class="mt-4 text-sm text-ink-gray-6">
 							Signs in through the {{ PROVIDER_OF[row.platform] }} connection above{{ row.connected_by ? ` (${row.connected_by})` : ' — not connected yet' }}.
 						</p>
@@ -257,6 +271,8 @@ watch(
 				api_version: row.api_version || '',
 				sync_days: row.sync_days || '',
 				conversion_actions: row.conversion_actions || '',
+				test_mode: !!row.test_mode,
+				test_event_code: row.test_event_code || '',
 			}
 		}
 	},
@@ -274,7 +290,7 @@ async function save(p) {
 	saving.value = p
 	messages[p] = null
 	try {
-		await call('ob_revops.marketing.sync.save_integration', { platform: p, values: { ...forms[p], enabled: forms[p].enabled ? 1 : 0 } })
+		await call('ob_revops.marketing.sync.save_integration', { platform: p, values: { ...forms[p], enabled: forms[p].enabled ? 1 : 0, test_mode: forms[p].test_mode ? 1 : 0 } })
 		messages[p] = { text: 'Saved' }
 		integrations.reload()
 	} catch (e) {

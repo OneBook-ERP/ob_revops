@@ -17,6 +17,8 @@
   "connected_by",
   "connected_on",
   "conversion_actions",
+  "test_mode",
+  "test_event_code",
   "credentials_section",
   "api_key",
   "client_id",
@@ -105,6 +107,20 @@
    "fieldtype": "Small Text",
    "label": "Conversion Events",
    "description": "One per line: CRM event = platform id. Events: Qualified, Demo, Won. E.g. Won=customers/123/conversionActions/456"
+  },
+  {
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test Mode",
+   "default": "0",
+   "description": "Conversions go to the platform's test path (Meta test events, Google validate-only) and are marked Tested. LinkedIn has no test path, so nothing is sent there."
+  },
+  {
+   "fieldname": "test_event_code",
+   "fieldtype": "Data",
+   "label": "Meta Test Event Code",
+   "depends_on": "eval:doc.platform=='Meta Ads' && doc.test_mode",
+   "description": "From Events Manager > Test events."
   },
   {
    "fieldname": "credentials_section",

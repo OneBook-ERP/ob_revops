@@ -10,7 +10,7 @@ Each (record, platform, event) is sent once; RevOps Conversion Event is the ledg
 import hashlib
 
 import frappe
-from frappe.utils import cint, cstr, flt, now_datetime
+from frappe.utils import cint, cstr, flt, get_datetime, now_datetime
 
 from ob_revops.marketing.connectors import google, linkedin, meta
 from ob_revops.marketing.touch import normalise_email, normalise_mobile
@@ -28,6 +28,9 @@ DEFAULT_COUNTRY_CODE = "91"
 def lead_on_update(doc, method=None):
 	if doc.has_value_changed("status") and doc.status in LEAD_EVENTS:
 		queue(doc, LEAD_EVENTS[doc.status])
+	# The event campaigns optimise on: frequent enough to train on, unlike Won.
+	if doc.has_value_changed("mql") and doc.mql:
+		queue(doc, "MQL")
 
 
 def deal_after_insert(doc, method=None):
@@ -85,15 +88,21 @@ def send(name):
 	integration = frappe.get_doc("RevOps Integration", event.platform)
 	person = _person(frappe.get_doc(event.reference_doctype, event.reference_name))
 	target = mapping(integration).get(event.event)
+	if not person["consent"]:
+		event.update({"status": "Skipped", "error": "Consent withdrawn before sending."})
+		event.save(ignore_permissions=True)
+		return
+	test = cint(integration.get("test_mode"))
 	event.attempts = cint(event.attempts) + 1
 	try:
 		if event.platform == "Google Ads":
 			google.upload_conversion(integration, event, target, identity(person, phone_format="e164", include=("gclid",)))
 		elif event.platform == "Meta Ads":
-			meta.send_capi(integration, event, target, identity(person, phone_format="digits", include=("meta_lead_id",)))
-		else:
+			meta.send_capi(integration, event, target, identity(person, phone_format="digits", include=("meta_lead_id", "fbc", "fbp")))
+		elif not test:
 			linkedin.send_conversion(integration, event, target, identity(person, include=("li_fat_id",)))
-		event.update({"status": "Sent", "sent_at": now_datetime(), "error": None})
+		note = "LinkedIn has no test path; not sent." if test and event.platform == "LinkedIn Ads" else None
+		event.update({"status": "Tested" if test else "Sent", "sent_at": now_datetime(), "error": note})
 	except Exception as error:
 		event.update({"status": "Failed", "error": cstr(error)[:2000] or error.__class__.__name__})
 	event.save(ignore_permissions=True)
@@ -119,7 +128,18 @@ def _person(doc):
 		"gclid": doc.get("gclid") or lead.get("gclid"),
 		"li_fat_id": doc.get("li_fat_id") or lead.get("li_fat_id"),
 		"meta_lead_id": lead.get("facebook_lead_id"),
+		"fbc": lead.get("fbc") or fbc_from_click(lead.get("fbclid"), lead.get("creation")),
+		"fbp": lead.get("fbp"),
+		"consent": cint(doc.get("marketing_consent") or lead.get("marketing_consent")),
 	}
+
+
+def fbc_from_click(fbclid, seen_at):
+	"""Meta's fbc format, for a lead whose browser cookie wasn't sent: the click id
+	stamped with when we saw it (the submission, close to the click)."""
+	if not fbclid or not seen_at:
+		return None
+	return f"fb.1.{int(get_datetime(seen_at).timestamp() * 1000)}.{fbclid}"
 
 
 def identity(person, phone_format="e164", include=()):

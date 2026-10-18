@@ -56,8 +56,8 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 - 📋 Organic: GA4 (sessions, conversions by source/landing page), Search Console (queries, clicks, position), YouTube Analytics, Instagram insights, LinkedIn page stats
 
 ### 1.6 Feedback to ad platforms
-- 📋 Google offline conversions + Enhanced Conversions for Leads (gclid, hashed email/phone)
-- 📋 Meta Conversions API for CRM (stage changes: Qualified, Demo, Won)
+- ✅ Google offline conversions + Enhanced Conversions for Leads (gclid, hashed email/phone), validate-only test mode
+- ✅ Meta Conversions API for CRM (MQL, Qualified, Demo, Won; fbc/fbp; test events)
 - 📋 LinkedIn Conversions API
 - 📋 Consent capture and privacy notice on forms (India DPDP Act) — required before any of the above
 

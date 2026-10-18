@@ -152,6 +152,7 @@ def upload_conversion(integration, event, action, identity):
 		"conversionDateTime": event.happened_at.strftime("%Y-%m-%d %H:%M:%S") + _offset(),
 		"conversionValue": flt(event.value),
 		"currencyCode": "INR",
+		# conversions.send stops anyone without consent; personalisation was never asked.
 		"consent": {"adUserData": "GRANTED", "adPersonalization": "DENIED"},
 		"userIdentifiers": [{"hashedEmail": h} for h in identity["emails"]] + [{"hashedPhoneNumber": h} for h in identity["phones"]],
 	}
@@ -160,7 +161,7 @@ def upload_conversion(integration, event, action, identity):
 	response = http.request(
 		"POST",
 		f"{ADS_BASE}/customers/{customer}:uploadClickConversions",
-		json={"conversions": [conversion], "partialFailure": True},
+		json={"conversions": [conversion], "partialFailure": True, "validateOnly": bool(cint(integration.get("test_mode")))},
 		headers=ads_headers(integration),
 	)
 	if response.get("partialFailureError"):

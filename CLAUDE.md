@@ -81,7 +81,16 @@ and onechat already do; ob_revops adds only the RevOps layer on top:
   `marketing/web_forms.py` sets channel, campaign, offer, owner (staff at a stall),
   consent and a duplicate flag. onebook.app keeps its own designed forms posting to
   `marketing.capture.submit_lead` (option B), touch data from `ob_capture.js`;
-  it answers the same whether or not the person is already a lead.
+  it answers the same whether or not the person is already a lead. The Next.js
+  site proxies to it server-side (visitor IP in `X-Forwarded-For`, which Frappe
+  reads first); multi-step forms post later answers to `add_followup` with the
+  one-use token `submit_lead` returns. Wizard answers map to CRM fields only on
+  exact fits (`defaults.WEBSITE_*_MAP`); the rest stay in the comment.
+- Ad-platform feedback (`marketing/conversions.py`): MQL, Qualified, Demo and Won
+  go to Google, Meta (with fbc/fbp) and LinkedIn for consenting leads only,
+  consent rechecked at send. Campaigns optimise on MQL: Won is too rare to train
+  on. The site's own server-side Lead events are to be switched off. Test mode
+  per integration (Meta test event code, Google validate-only) marks rows Tested.
 - Nurture and timed follow-ups are CRM Workflow Automations, seeded by
   `foundations/flows.py` when missing and never overwritten: Nurture (switched off,
   they email customers), Speed to lead, Win back lost deals, Overdue Nurture

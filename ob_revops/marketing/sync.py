@@ -70,7 +70,7 @@ def run_hourly():
 # --- page API ----------------------------------------------------------------
 
 CREDENTIAL_FIELDS = ("api_key", "client_id", "client_secret", "refresh_token", "access_token", "developer_token", "webhook_key")
-SETTING_FIELDS = ("enabled", "account_id", "property_id", "login_customer_id", "api_version", "sync_days", "conversion_actions")
+SETTING_FIELDS = ("enabled", "account_id", "property_id", "login_customer_id", "api_version", "sync_days", "conversion_actions", "test_mode", "test_event_code")
 
 
 def _assert_manager():

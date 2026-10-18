@@ -78,6 +78,9 @@ def send_capi(integration, event, event_name, identity):
 		user_data["em"] = identity["emails"]
 	if identity["phones"]:
 		user_data["ph"] = identity["phones"]
+	for key in ("fbc", "fbp"):
+		if identity.get(key):
+			user_data[key] = identity[key]
 	payload = {
 		"data": [
 			{
@@ -90,6 +93,8 @@ def send_capi(integration, event, event_name, identity):
 			}
 		]
 	}
+	if cint(integration.get("test_mode")):
+		payload["test_event_code"] = require(integration, "test_event_code")
 	response = http.request(
 		"POST", graph_url(integration, f"{dataset}/events"), params={"access_token": secret(integration, "access_token")}, json=payload
 	)

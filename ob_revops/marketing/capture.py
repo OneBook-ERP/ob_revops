@@ -11,16 +11,26 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, get_datetime, now_datetime, validate_email_address
 
+from ob_revops import defaults
 from ob_revops.marketing import touch as touch_rules
 
 RATE_LIMIT = 10
 RATE_WINDOW = 3600
 RATE_BUCKETS = ("form", "followup")
 FOLLOWUP_WINDOW = 3600
-FOLLOWUP_FIELDS = ("custom_company_size_meta", "custom_current_system")
+FOLLOWUP_FIELDS = ("custom_company_size_meta", "custom_current_system", "industry")
 PERSON_FIELDS = ("first_name", "last_name", "email", "mobile_no", "organization", "job_title", "website", "heard_about_us")
-# atom's own lead fields the site sets; taken only where the site has them.
-FORM_DETAILS = ("custom_lead_type", "custom_form_type", "custom_cta", "custom_company_size_meta", "custom_current_system")
+# Lead fields the site may set; atom's own custom_* are taken only where the site has them.
+FORM_DETAILS = (
+	"custom_lead_type",
+	"custom_form_type",
+	"custom_cta",
+	"custom_company_size_meta",
+	"custom_current_system",
+	"industry",
+	"fbc",
+	"fbp",
+)
 # A field real visitors never see; bots fill every input they find.
 HONEYPOT = "nickname"
 DEFAULT_OFFER = "Contact Form"
@@ -62,16 +72,25 @@ def make_followup_token(lead):
 
 
 def fill_followup(lead, message, details):
-	meta = frappe.get_meta("CRM Lead")
-	fields = [field for field in FOLLOWUP_FIELDS if meta.has_field(field) and cstr(details.get(field)).strip()]
-	current = frappe.db.get_value("CRM Lead", lead, fields, as_dict=True) if fields else {}
-	empty = {field: cstr(details[field]).strip()[:140] for field in fields if not current.get(field)}
+	"""Saved, not db_set, so the ICP fit rules see the new inputs."""
+	doc = frappe.get_doc("CRM Lead", lead)
+	empty = {field: value for field, value in form_details(details, FOLLOWUP_FIELDS).items() if _unanswered(doc, field)}
 	if empty:
-		frappe.db.set_value("CRM Lead", lead, empty)
+		doc.update(empty)
+		doc.save(ignore_permissions=True)
 	if cstr(message).strip():
-		frappe.get_doc("CRM Lead", lead).add_comment(
+		doc.add_comment(
 			"Comment", _("Form follow-up: {0}").format(frappe.utils.escape_html(cstr(message)[:4000]))
 		)
+
+
+def _unanswered(doc, fieldname):
+	"""Frappe gives a select without a default its first option, so every lead starts
+	at "1-10" staff; that is no answer."""
+	field = doc.meta.get_field(fieldname)
+	if field.fieldtype == "Select" and not field.default:
+		return doc.get(fieldname) in (None, "", (field.options or "").split("\n")[0])
+	return not doc.get(fieldname)
 
 
 def _followup_key(token):
@@ -96,19 +115,29 @@ def create_from_form(data, ip):
 	)
 
 
-def form_details(data):
-	"""A select value outside the field's options is dropped, not refused: the lead
-	still gets in."""
+def form_details(data, fields=FORM_DETAILS):
+	"""The site's answers as CRM values. A value CRM can't hold (a select option or a
+	linked record it doesn't have) is dropped, not refused: the lead still gets in."""
 	meta = frappe.get_meta("CRM Lead")
 	details = {}
-	for fieldname in FORM_DETAILS:
+	for fieldname in fields:
 		field, value = meta.get_field(fieldname), cstr(data.get(fieldname)).strip()[:140]
-		if not field or not value:
-			continue
-		if field.fieldtype == "Select" and value not in (field.options or "").split("\n"):
-			continue
-		details[fieldname] = value
+		if fieldname == "industry":
+			value = defaults.WEBSITE_INDUSTRY_MAP.get(value, value)
+		if field and value and _fits(field, value):
+			details[fieldname] = value
+	band = defaults.WEBSITE_TEAM_SIZE_MAP.get(cstr(data.get("custom_company_size_meta")).strip())
+	if band:
+		details["no_of_employees"] = band
 	return details
+
+
+def _fits(field, value):
+	if field.fieldtype == "Select":
+		return value in (field.options or "").split("\n")
+	if field.fieldtype == "Link":
+		return bool(frappe.db.exists(field.options, value))
+	return True
 
 
 def _person(data):
