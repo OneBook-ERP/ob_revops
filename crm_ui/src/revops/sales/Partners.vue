@@ -1,129 +1,166 @@
 <template>
-	<div class="flex h-full flex-col overflow-hidden">
+	<PartnerPage v-if="selected" :key="selected" :name="selected" :options="options.data" @changed="partners.reload()" />
+	<template v-else>
 		<LayoutHeader>
 			<template #left-header>
-				<div class="flex items-baseline gap-2">
-					<router-link v-if="selected" :to="{ name: 'Partners' }" class="text-lg font-medium text-ink-gray-5 hover:text-ink-gray-8">Partners</router-link>
-					<span v-else class="text-lg font-medium text-ink-gray-9">Partners</span>
-					<template v-if="selected">
-						<span class="text-ink-gray-4">/</span>
-						<span class="text-lg font-medium text-ink-gray-9">{{ selected }}</span>
-					</template>
-				</div>
+				<Breadcrumbs :items="[{ label: __('Partners'), route: { name: 'Partners' } }]" />
 			</template>
 			<template #right-header>
-				<div v-if="!selected" class="flex gap-1" role="tablist" aria-label="Section">
-					<Button v-for="t in TABS" :key="t" role="tab" :aria-selected="tab === t" :variant="tab === t ? 'subtle' : 'ghost'" :label="t" @click="tab = t" />
-				</div>
-				<Button v-if="!selected" variant="solid" label="New partner" @click="newOpen = true" />
+				<TabButtons v-model="tab" :buttons="TABS.map((t) => ({ label: t, value: t }))" />
+				<Button variant="solid" :label="__('Create')" iconLeft="plus" @click="newOpen = true" />
 			</template>
 		</LayoutHeader>
 
-		<PartnerDetail v-if="selected" :key="selected" :name="selected" :options="options.data" @changed="partners.reload()" />
-
-		<div v-else class="min-h-0 flex-1 overflow-auto p-5">
+		<div class="flex flex-wrap items-center gap-2 px-3 pb-3 pt-3 sm:px-5">
+			<div class="w-56">
+				<FormControl v-model="search" type="text" :placeholder="tab === 'Partners' ? __('Search partners') : __('Search partner leads')">
+					<template #prefix><FeatherIcon name="search" class="h-4 w-4 text-ink-gray-5" /></template>
+				</FormControl>
+			</div>
 			<template v-if="tab === 'Partners'">
-				<div class="mb-4 flex flex-wrap gap-3">
-					<FormControl type="select" :options="toOptions(options.data?.categories, 'All categories')" v-model="filters.partner_category" aria-label="Category" />
-					<FormControl type="select" :options="toOptions(options.data?.statuses, 'All statuses')" v-model="filters.partner_status" aria-label="Status" />
-					<FormControl type="select" :options="toOptions(options.data?.professions, 'All professions')" v-model="filters.profession" aria-label="Profession" />
+				<div v-for="f in FILTERS" :key="f.key" class="w-44">
+					<FormControl v-model="filters[f.key]" type="select" :options="toOptions(options.data?.[f.options], f.blank)" :aria-label="f.blank" />
 				</div>
-				<p v-if="partners.error" class="rounded-md bg-surface-red-1 p-4 text-ink-red-4">{{ partners.error.message }}</p>
-				<p v-else-if="partners.loaded && !rows.length" class="rounded-md border border-dashed border-outline-gray-2 p-6 text-center text-ink-gray-5">
-					No partners yet. Recruit them as leads of type Partner, then "Make partner" from the Partner leads tab.
-				</p>
-				<SimpleTable v-else :columns="COLUMNS" :rows="rows" :link="(row) => ({ name: 'Partners', params: { partner: row.name } })" />
 			</template>
-
-			<template v-else>
-				<p class="mb-4 max-w-3xl text-base text-ink-gray-6">
-					Leads of type Partner still being recruited. Notes, tasks, calls and WhatsApp stay on the lead; once a partner signs, make them a partner here.
-				</p>
-				<p v-if="partnerLeads.loaded && !partnerLeads.data?.length" class="rounded-md border border-dashed border-outline-gray-2 p-6 text-center text-ink-gray-5">No partner leads waiting.</p>
-				<div v-else class="overflow-x-auto rounded-lg border border-outline-gray-2">
-					<table class="w-full border-separate border-spacing-0 text-base">
-						<thead>
-							<tr class="text-left text-sm text-ink-gray-5">
-								<th v-for="h in ['Lead', 'Organisation', 'Stage', 'Owner', 'Category', 'Profession', '']" :key="h" class="border-b border-outline-gray-2 px-3 py-2 font-medium">{{ h }}</th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr v-for="lead in partnerLeads.data || []" :key="lead.name">
-								<td class="border-b border-outline-gray-1 px-3 py-2">
-									<router-link :to="{ name: 'Lead', params: { leadId: lead.name } }" class="font-medium text-ink-gray-9 hover:underline">{{ lead.lead_name || lead.name }}</router-link>
-								</td>
-								<td class="border-b border-outline-gray-1 px-3 py-2">{{ lead.organization || '—' }}</td>
-								<td class="border-b border-outline-gray-1 px-3 py-2">{{ lead.status }}</td>
-								<td class="border-b border-outline-gray-1 px-3 py-2">{{ lead.lead_owner || '—' }}</td>
-								<td class="border-b border-outline-gray-1 px-3 py-2">
-									<FormControl type="select" :options="options.data?.categories || []" v-model="choice(lead.name).category" :aria-label="`Category for ${lead.lead_name}`" />
-								</td>
-								<td class="border-b border-outline-gray-1 px-3 py-2">
-									<FormControl type="select" :options="toOptions(options.data?.professions, '—')" v-model="choice(lead.name).profession" :aria-label="`Profession for ${lead.lead_name}`" />
-								</td>
-								<td class="border-b border-outline-gray-1 px-3 py-2 text-right">
-									<Button label="Make partner" :loading="making === lead.name" @click="makePartner(lead.name)" />
-								</td>
-							</tr>
-						</tbody>
-					</table>
-				</div>
-				<p v-if="makeError" class="mt-3 text-sm text-ink-red-4" role="alert">{{ makeError }}</p>
-			</template>
+			<span class="ml-auto text-sm text-ink-gray-5">{{ countLabel }}</span>
 		</div>
 
-		<Dialog v-model:open="newOpen" title="New partner" size="lg">
+		<ListView
+			v-if="tab === 'Partners' && partnerRows.length"
+			class="flex-1"
+			:columns="partnerColumns"
+			:rows="partnerRows"
+			:options="{ getRowRoute: (row) => ({ name: 'Partners', params: { partner: row.name } }), selectable: false, showTooltip: true }"
+			row-key="name"
+		>
+			<ListHeader class="mx-3 sm:mx-5" />
+			<ListRows class="mx-3 sm:mx-5">
+				<ListRow v-for="row in partnerRows" :key="row.name" v-slot="{ column, item }" :row="row">
+					<ListRowItem :item="item" :align="column.align">
+						<template #prefix>
+							<Avatar v-if="column.key === 'partner_name'" :label="row.partner_name" size="sm" />
+							<IndicatorIcon v-else-if="column.key === 'partner_status'" :class="STATUS_COLOR[row.partner_status]" />
+						</template>
+					</ListRowItem>
+				</ListRow>
+			</ListRows>
+		</ListView>
+
+		<ListView
+			v-else-if="tab === 'Partner leads' && leadRows.length"
+			class="flex-1"
+			:columns="LEAD_COLUMNS"
+			:rows="leadRows"
+			:options="{ getRowRoute: (row) => ({ name: 'Lead', params: { leadId: row.name } }), selectable: false, showTooltip: true }"
+			row-key="name"
+		>
+			<ListHeader class="mx-3 sm:mx-5" />
+			<ListRows class="mx-3 sm:mx-5">
+				<ListRow v-for="row in leadRows" :key="row.name" v-slot="{ column, item }" :row="row">
+					<ListRowItem v-if="column.key === 'action'" :item="''" align="right">
+						<Button size="sm" :label="__('Make partner')" :loading="making === row.name" @click.stop.prevent="makePartner(row.name)" />
+					</ListRowItem>
+					<ListRowItem v-else :item="item" :align="column.align">
+						<template #prefix>
+							<Avatar v-if="column.key === 'lead_name'" :label="row.lead_name" size="sm" />
+						</template>
+					</ListRowItem>
+				</ListRow>
+			</ListRows>
+		</ListView>
+
+		<div v-else class="flex flex-1 flex-col items-center justify-center gap-3 text-ink-gray-5">
+			<FeatherIcon name="users" class="h-10 w-10" />
+			<p class="text-lg">{{ emptyLabel }}</p>
+		</div>
+		<p v-if="makeError" class="px-5 pb-3 text-sm text-ink-red-4" role="alert">{{ makeError }}</p>
+
+		<Dialog v-model:open="newOpen" :title="__('New partner')" size="lg">
 			<template #body-content>
-				<FormControl label="Partner name" v-model="newName" placeholder="Kumar & Associates (CA)" />
+				<FormControl :label="__('Partner name')" v-model="newName" placeholder="Kumar & Associates (CA)" />
 				<p v-if="newError" class="mt-2 text-sm text-ink-red-4" role="alert">{{ newError }}</p>
 			</template>
 			<template #actions>
-				<Button variant="solid" label="Create" :disabled="!newName.trim()" @click="createPartner" />
+				<Button variant="solid" class="w-full" :label="__('Create')" :disabled="!newName.trim()" @click="createPartner" />
 			</template>
 		</Dialog>
-	</div>
+	</template>
 </template>
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, Dialog, FormControl } from 'frappe-ui'
+import { Avatar, Breadcrumbs, Button, Dialog, FeatherIcon, FormControl, ListHeader, ListRow, ListRowItem, ListRows, ListView, TabButtons } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { call } from '../api'
 import { useQuery } from '../useQuery'
-import SimpleTable from '../marketing/SimpleTable.vue'
 import { money, number, options as toOptions } from '../marketing/format'
-import PartnerDetail from './PartnerDetail.vue'
+import PartnerPage from './PartnerPage.vue'
+import { STATUS_COLOR } from './partnerStatus'
 
 const TABS = ['Partners', 'Partner leads']
+const FILTERS = [
+	{ key: 'partner_category', options: 'categories', blank: 'All categories' },
+	{ key: 'partner_status', options: 'statuses', blank: 'All statuses' },
+	{ key: 'profession', options: 'professions', blank: 'All professions' },
+]
+const LEAD_COLUMNS = [
+	{ label: 'Lead', key: 'lead_name', width: '14rem' },
+	{ label: 'Organisation', key: 'organization', width: '14rem' },
+	{ label: 'Stage', key: 'status', width: '10rem' },
+	{ label: 'Owner', key: 'lead_owner', width: '14rem' },
+	{ label: 'Mobile', key: 'mobile_no', width: '10rem' },
+	{ label: '', key: 'action', width: '9rem', align: 'right' },
+]
+
 const route = useRoute()
 const router = useRouter()
 const selected = computed(() => route.params.partner || '')
 const tab = ref('Partners')
+const search = ref('')
+const filters = reactive({ partner_category: '', partner_status: '', profession: '' })
 
 const options = useQuery('ob_revops.sales.partners.get_options', () => ({}))
 const partners = useQuery('ob_revops.sales.partners.get_partners', () => ({}))
 const partnerLeads = useQuery('ob_revops.sales.partners.get_partner_leads', () => ({}))
 
-const filters = reactive({ partner_category: '', partner_status: '', profession: '' })
-const rows = computed(() => (partners.data || []).filter((row) => Object.entries(filters).every(([key, value]) => !value || row[key] === value)))
+const matches = (text) => !search.value || (text || '').toLowerCase().includes(search.value.toLowerCase())
 
-const COLUMNS = computed(() => [
-	{ key: 'partner_name', label: 'Partner' },
-	{ key: 'partner_category', label: 'Category' },
-	{ key: 'profession', label: 'Profession' },
-	{ key: 'partner_kind', label: 'Kind' },
-	{ key: 'partner_status', label: 'Status' },
-	{ key: 'payout_basis', label: 'Payout', format: (v) => v || 'Settings default' },
-	{ key: 'leads', label: 'Leads', format: number, num: true },
-	{ key: 'deals', label: 'Deals', format: number, num: true },
-	{ key: 'won', label: 'Won', format: number, num: true },
-	{ key: 'won_value', label: 'Won value', format: money, num: true },
-	...(options.data?.sees_money ? [{ key: 'commission', label: 'Commission', format: money, num: true }] : []),
+const partnerColumns = computed(() => [
+	{ label: 'Partner', key: 'partner_name', width: '14rem' },
+	{ label: 'Status', key: 'partner_status', width: '8rem' },
+	{ label: 'Category', key: 'partner_category', width: '9rem' },
+	{ label: 'Profession', key: 'profession', width: '10rem' },
+	{ label: 'Payout', key: 'payout', width: '12rem' },
+	{ label: 'Leads', key: 'leads', width: '6rem', align: 'right' },
+	{ label: 'Deals', key: 'deals', width: '6rem', align: 'right' },
+	{ label: 'Won', key: 'won', width: '5rem', align: 'right' },
+	{ label: 'Won value', key: 'won_value_label', width: '9rem', align: 'right' },
+	...(options.data?.sees_money ? [{ label: 'Commission', key: 'commission_label', width: '9rem', align: 'right' }] : []),
 ])
 
-const choices = reactive({})
-const choice = (lead) => (choices[lead] ||= { category: 'Referral', profession: '' })
+const partnerRows = computed(() =>
+	(partners.data || [])
+		.filter((row) => Object.entries(filters).every(([key, value]) => !value || row[key] === value))
+		.filter((row) => matches(`${row.partner_name} ${row.profession || ''}`))
+		.map((row) => ({
+			...row,
+			payout: row.payout_basis || 'Settings default',
+			leads: number(row.leads),
+			deals: number(row.deals),
+			won: number(row.won),
+			won_value_label: money(row.won_value),
+			commission_label: money(row.commission),
+		})),
+)
+const leadRows = computed(() => (partnerLeads.data || []).filter((row) => matches(`${row.lead_name} ${row.organization || ''}`)))
+
+const countLabel = computed(() => (tab.value === 'Partners' ? `${partnerRows.value.length} partners` : `${leadRows.value.length} partner leads`))
+const emptyLabel = computed(() =>
+	tab.value === 'Partners' ? __('No partners yet. Make one from the Partner leads tab, or Create.') : __('No partner leads waiting.'),
+)
+
 const making = ref('')
 const makeError = ref('')
 
@@ -131,7 +168,7 @@ async function makePartner(lead) {
 	making.value = lead
 	makeError.value = ''
 	try {
-		const name = await call('ob_revops.sales.partners.make_partner', { lead, ...choice(lead) })
+		const name = await call('ob_revops.sales.partners.make_partner', { lead })
 		partners.reload()
 		partnerLeads.reload()
 		router.push({ name: 'Partners', params: { partner: name } })
