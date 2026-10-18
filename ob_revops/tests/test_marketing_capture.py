@@ -28,7 +28,8 @@ class TestTouchRules(IntegrationTestCase):
 
 	def test_without_utm_the_referrer_decides(self):
 		self.assertEqual(touch.channel_for({"referrer": "https://www.google.com/"}), "Website - Search")
-		self.assertEqual(touch.channel_for({"referrer": ""}), "Website - Direct")
+		self.assertEqual(touch.channel_for({"referrer": "", "landing_page": "https://onebook.app/"}), "Website - Direct")
+		self.assertEqual(touch.channel_for({}), "Website - Unattributed")
 		self.assertEqual(touch.channel_for({"referrer": "https://someblog.example/post"}), "Website - Unattributed")
 
 	def test_fbclid_alone_is_not_taken_as_paid(self):

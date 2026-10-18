@@ -87,7 +87,8 @@ def _channel(touch):
 			return "Website - Unattributed"
 	referrer = touch.get("referrer") or ""
 	if not referrer:
-		return "Website - Direct"
+		# Direct needs a visit we saw; no touch data at all means we don't know.
+		return "Website - Direct" if touch.get("landing_page") else "Website - Unattributed"
 	host = (urlparse(referrer).hostname or "").lower()
 	if any(part in host for part in SEARCH_REFERRERS):
 		return "Website - Search"
@@ -105,7 +106,7 @@ def touch_label(touch):
 	referrer = touch.get("referrer")
 	if referrer:
 		return urlparse(referrer).hostname or referrer
-	return "direct"
+	return "direct" if touch.get("landing_page") else None
 
 
 def resolve_campaign(utm_campaign):
