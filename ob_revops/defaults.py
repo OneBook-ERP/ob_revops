@@ -199,3 +199,5 @@ WEBSITE_INDUSTRY_MAP = {
 	"Healthcare": "Health Care",
 	"Consultancy": "Consulting",
 }
+# The /tally page's form names, as the site wrote them into lead comments.
+WEBSITE_FORM_OFFER_MAP = {"free consultation": "Demo Request", "book a demo": "Demo Request", "free process audit": "Process Audit"}
