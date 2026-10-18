@@ -1,6 +1,6 @@
-"""Internal marketing and sales-ops work: ob_projects Tasks on Internal projects,
-linked to the UTM Campaign they serve. The board is ob_projects' own; CRM shows a
-campaign's tasks on its Campaigns page and adds new ones from there.
+"""Marketing and sales-ops work: ob_projects Tasks on the projects of teams that
+share them with CRM (tasks.projects), optionally linked to the UTM Campaign they
+serve. The board is ob_projects' own; CRM adds tasks from its New task dialog.
 
 Tasks are created and moved through ob_projects' own endpoints, so its rules
 (assignment, the short Internal flow, the cycle log) apply unchanged. A task's
@@ -18,7 +18,8 @@ from ob_projects.api.cards import get_task_cards
 from ob_projects.api.meta import team_members
 from ob_projects.api.tasks import quick_add_task, update_task
 
-from ob_revops.tasks.constants import INTERNAL_PROJECTS, MARKETING_TASK_TYPES, TASK_NO_COPY_FIELDS
+from ob_revops.tasks.constants import MARKETING_TASK_TYPES, TASK_NO_COPY_FIELDS, TASK_TYPES
+from ob_revops.tasks.projects import crm_projects, is_crm_project, shared_teams
 
 CAMPAIGN = "UTM Campaign"
 FREQUENCIES = ("Daily", "Weekly", "Monthly", "Quarterly")
@@ -26,10 +27,12 @@ FREQUENCIES = ("Daily", "Weekly", "Monthly", "Quarterly")
 
 @frappe.whitelist()
 def get_task_options():
-	"""What the campaign's "Add task" dialog offers; the board itself is ob_projects'."""
+	"""What the New task dialog offers; the board itself is ob_projects'."""
 	assert_internal()
 	return {
-		"projects": [{"value": p.name, "label": p.project_name} for p in internal_projects()],
+		"projects": [{"value": p.name, "label": p.project_name, "team": p.ob_team} for p in crm_projects()],
+		"teams": shared_teams(),
+		"crm_task_types": TASK_TYPES,
 		"campaigns": _campaigns(),
 		"owners": [{"value": person["user"], "label": person["full_name"]} for person in team_members()],
 		"task_types": frappe.get_all("Task Type", pluck="name", order_by="name asc"),
@@ -48,8 +51,8 @@ def create_task(
 	repeat=None,
 ):
 	"""A marketing task, optionally for a campaign and optionally repeating."""
-	if frappe.db.get_value("Project", project, "engagement") != "Internal":
-		frappe.throw(_("Marketing tasks go on an internal project."))
+	if not is_crm_project(project):
+		frappe.throw(_("Pick an open project of a team that shares its projects with CRM."))
 	if campaign and not frappe.db.exists(CAMPAIGN, campaign):
 		frappe.throw(_("Campaign {0} does not exist.").format(campaign))
 	card = quick_add_task(
@@ -120,18 +123,8 @@ def task_before_insert(doc, method=None):
 		row.is_complete = 0
 
 
-def internal_projects():
-	return frappe.get_all(
-		"Project",
-		filters={"engagement": "Internal", "status": ["!=", "Cancelled"]},
-		fields=["name", "project_name"],
-		order_by="project_name asc",
-	)
-
-
 def ensure_marketing_setup():
 	ensure_task_types()
-	ensure_internal_projects()
 	ensure_repeatable_tasks()
 
 
@@ -141,19 +134,6 @@ def ensure_task_types():
 			task_type = frappe.new_doc("Task Type")
 			task_type.set("__newname", name)
 			task_type.insert(ignore_permissions=True)
-
-
-def ensure_internal_projects():
-	company = frappe.defaults.get_global_default("company") or frappe.db.get_value("Company", {}, "name")
-	if not company:
-		# ERPNext needs a company on every project; a site without one has nothing to file under.
-		return
-	for name in INTERNAL_PROJECTS:
-		if frappe.db.exists("Project", {"project_name": name}):
-			continue
-		frappe.get_doc(
-			doctype="Project", project_name=name, company=company, engagement="Internal", status="Open"
-		).insert(ignore_permissions=True)
 
 
 def ensure_repeatable_tasks():

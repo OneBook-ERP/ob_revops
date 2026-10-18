@@ -1,15 +1,19 @@
 import frappe
+from unittest.mock import patch
+
 from frappe.automation.doctype.auto_repeat.auto_repeat import AutoRepeat
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, today
 
-from ob_revops.tasks.constants import INTERNAL_PROJECTS, MARKETING_TASK_TYPES
+from ob_revops.tasks.constants import MARKETING_TASK_TYPES
 from ob_revops.tasks.marketing import (
 	campaign_tasks,
 	create_task,
 	ensure_marketing_setup,
+	get_task_options,
 	make_recurring,
 )
+from ob_revops.tasks.projects import create_crm_project
 from ob_revops.tests.test_my_day import company, make_salesperson
 
 
@@ -18,13 +22,30 @@ def campaign(name=None):
 	return frappe.get_doc(doctype="UTM Campaign", name=name, campaign_name=name).insert(ignore_permissions=True).name
 
 
+def shared_team():
+	name = "RevOps Test Team"
+	if not frappe.db.exists("OB Team", name):
+		frappe.get_doc(doctype="OB Team", team_name=name).insert(ignore_permissions=True)
+	return name
+
+
+def project(team):
+	return frappe.get_doc(
+		doctype="Project", project_name=f"Work {frappe.generate_hash(length=5)}", company=company(), engagement="Internal", ob_team=team
+	).insert(ignore_permissions=True).name
+
+
 class MarketingCase(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		company()
 		ensure_marketing_setup()
 		self.marketer = make_salesperson(frappe.generate_hash(length=6))
-		self.project = frappe.db.get_value("Project", {"project_name": "Marketing – Content"})
+		self.team = shared_team()
+		sharing = patch("ob_revops.tasks.projects.shared_teams", return_value=[self.team])
+		sharing.start()
+		self.addCleanup(sharing.stop)
+		self.project = project(team=self.team)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -41,17 +62,13 @@ class MarketingCase(IntegrationTestCase):
 
 
 class TestSetup(MarketingCase):
-	def test_setup_makes_internal_projects_per_function(self):
-		for name in INTERNAL_PROJECTS:
-			self.assertEqual(frappe.db.get_value("Project", {"project_name": name}, "engagement"), "Internal")
-
 	def test_setup_makes_marketing_task_types(self):
 		for name in MARKETING_TASK_TYPES:
 			self.assertTrue(frappe.db.exists("Task Type", name))
 
 	def test_setup_runs_twice_without_duplicates(self):
 		ensure_marketing_setup()
-		self.assertEqual(frappe.db.count("Project", {"project_name": "Marketing – Paid"}), 1)
+		self.assertEqual(frappe.db.count("Task Type", {"name": "Content"}), 1)
 
 	def test_tasks_can_repeat_and_copies_start_fresh(self):
 		meta = frappe.get_meta("Task")
@@ -68,12 +85,22 @@ class TestBoard(MarketingCase):
 		self.assertEqual((task.context_doctype, task.context_record, task.task_type), ("UTM Campaign", launch, "Content"))
 		self.assertEqual([row["name"] for row in campaign_tasks(launch)], [task.name])
 
-	def test_tasks_only_go_on_internal_projects(self):
-		client_project = frappe.get_doc(
-			doctype="Project", project_name=f"Client {frappe.generate_hash(length=4)}", company=company(), engagement="Client Project"
-		).insert(ignore_permissions=True)
+	def test_the_dialog_offers_open_projects_of_shared_teams_only(self):
+		other = project(team=None)
+		offered = [row["value"] for row in self.as_marketer(get_task_options)["projects"]]
+		self.assertIn(self.project, offered)
+		self.assertNotIn(other, offered)
+
+	def test_tasks_only_go_on_projects_of_shared_teams(self):
 		with self.assertRaises(frappe.ValidationError):
-			self.as_marketer(create_task, "Wrong place", client_project.name)
+			self.as_marketer(create_task, "Wrong place", project(team=None))
+
+	def test_a_project_made_from_crm_is_internal_and_on_the_shared_team(self):
+		made = self.as_marketer(create_crm_project, f"Diwali {frappe.generate_hash(length=4)}", self.team)
+		values = frappe.db.get_value("Project", made["value"], ["engagement", "ob_team"], as_dict=True)
+		self.assertEqual((values.engagement, values.ob_team), ("Internal", self.team))
+		with self.assertRaises(frappe.ValidationError):
+			self.as_marketer(create_crm_project, "Elsewhere", "Not A Shared Team")
 
 
 class TestRecurring(MarketingCase):

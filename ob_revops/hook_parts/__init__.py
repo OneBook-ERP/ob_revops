@@ -21,7 +21,7 @@ def merged(name):
 
 
 def listed(name):
-	"""List-shaped hooks (after_install, after_migrate) from every area, in module order."""
+	"""List-shaped hooks (after_install, after_migrate, ob_projects_day_sources) from every area, in module order."""
 	result = []
 	for module_info in sorted(pkgutil.iter_modules(__path__), key=lambda m: m.name):
 		part = getattr(importlib.import_module(f"{__name__}.{module_info.name}"), name, None)

@@ -14,11 +14,11 @@ flipping the campaign to Live need not be an ob_projects team member.
 from contextlib import contextmanager
 
 import frappe
+from frappe import _
 from frappe.utils import today
 
 from ob_revops.cycle import settings
 
-MARKETING_PROJECT_NAME = "Marketing – Paid"
 CONTEXT_DOCTYPE = "UTM Campaign"
 
 DEFAULT_LAUNCH_CHECKLIST = [
@@ -36,6 +36,9 @@ def on_campaign_update(doc, method=None):
 	if doc.get("campaign_status") != "Live" or not doc.has_value_changed("campaign_status"):
 		return
 	if launch_tasks(doc.name):
+		return
+	if not settings.get("marketing_project"):
+		frappe.msgprint(_("No launch checklist made: pick its project in FCRM Settings > RevOps."), alert=True)
 		return
 	frappe.enqueue(
 		"ob_revops.cycle.launch.create_launch_checklist",
@@ -85,16 +88,11 @@ def checklist_items():
 
 
 def marketing_project():
-	"""The settings' project, else the internal "Marketing – Paid", made on first use."""
+	"""The project launch tasks go on: the one picked in FCRM Settings."""
 	chosen = settings.get("marketing_project")
-	if chosen and frappe.db.exists("Project", chosen):
-		return chosen
-	found = frappe.db.get_value("Project", {"project_name": MARKETING_PROJECT_NAME}, "name")
-	if found:
-		return found
-	from ob_projects.api.projects import create_project
-
-	return create_project(project_name=MARKETING_PROJECT_NAME, customer=None, engagement="Internal")["name"]
+	if not (chosen and frappe.db.exists("Project", chosen)):
+		frappe.throw(_("Pick the marketing project in FCRM Settings > RevOps before launching campaigns."))
+	return chosen
 
 
 def _campaign_owner(campaign):

@@ -27,9 +27,6 @@ MARKETING_TASK_TYPES = [
 	"Reporting",
 ]
 
-# Internal projects, one per function, created by setup when missing.
-INTERNAL_PROJECTS = ["Marketing – Content", "Marketing – Paid", "Marketing – Events", "Sales Ops – Outbound"]
-
 # ob_projects bookkeeping a repeated task must start fresh on: Auto Repeat copies
 # every field without no_copy, so a copy of a reviewed task would arrive bounced,
 # rejected and already planned.

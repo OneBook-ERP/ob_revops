@@ -284,3 +284,4 @@ after_migrate = [after_migrate, *_listed_hooks("after_migrate")]
 
 doc_events = _merged_hooks("doc_events")
 scheduler_events = _merged_hooks("scheduler_events")
+ob_projects_day_sources = _listed_hooks("ob_projects_day_sources")

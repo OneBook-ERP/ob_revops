@@ -61,7 +61,7 @@
 				<p v-if="!data.tasks.length" class="text-sm text-ink-gray-5">No tasks linked to this campaign.</p>
 				<SimpleTable v-else :columns="TASK_COLUMNS" :rows="data.tasks" row-key="name" />
 			</section>
-			<NewMarketingTaskDialog v-model:open="taskOpen" :options="taskOptions.data" :campaign="name" @created="state.reload()" />
+			<NewTaskDialog v-model:open="taskOpen" :campaign="name" @created="state.reload()" />
 		</template>
 	</div>
 </template>
@@ -71,7 +71,7 @@
 import { computed, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import CampaignPlanPanel from '@/revops/cycle/CampaignPlanPanel.vue'
-import NewMarketingTaskDialog from '@/revops/tasks/NewMarketingTaskDialog.vue'
+import NewTaskDialog from '@/revops/tasks/NewTaskDialog.vue'
 import { call } from '../api'
 import { useQuery } from '../useQuery'
 import CampaignForm from './CampaignForm.vue'
@@ -118,7 +118,6 @@ const TASK_COLUMNS = [
 const state = useQuery('ob_revops.marketing.campaigns.get_campaign', () => ({ name: props.name }))
 const data = computed(() => state.data)
 const taskOpen = ref(false)
-const taskOptions = useQuery('ob_revops.tasks.marketing.get_task_options', () => ({}))
 const form = ref({})
 const saving = ref(false)
 const saved = ref(false)

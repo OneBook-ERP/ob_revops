@@ -16,6 +16,7 @@
 					Submitted · {{ submitted.name }} · {{ formatDuration(totalHours * 60) }}
 				</span>
 				<template v-else>
+					<Button label="New task" @click="newTaskOpen = true" />
 					<Button label="Log time" @click="openEntry(null)" />
 					<Button
 						variant="solid"
@@ -145,6 +146,7 @@
 			:default-activity-type="state.data?.settings?.crm_activity_type || day.data?.default_activity_type"
 			@saved="reload"
 		/>
+		<NewTaskDialog v-model:open="newTaskOpen" @created="reload" />
 		<SubmitDayDialog v-model:open="submitOpen" :date="date" :rows="timesheetRows" :total-hours="totalHours" @submitted="reload" />
 		<CompleteTaskDialog v-model:open="completing.open" :task="completing.item" @completed="completing.done = true" @update:open="onCompleteClosed" />
 	</div>
@@ -157,6 +159,8 @@ import { Button, toast } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import ItemCard from '@/revops/components/ItemCard.vue'
 import CompleteTaskDialog from '@/revops/tasks/CompleteTaskDialog.vue'
+import NewTaskDialog from '@/revops/tasks/NewTaskDialog.vue'
+import { globalStore } from '@/stores/global'
 import MyWeek from '@/revops/tasks/MyWeek.vue'
 import SubmitDayDialog from '@/revops/components/SubmitDayDialog.vue'
 import TimeEntryDialog from '@/revops/components/TimeEntryDialog.vue'
@@ -177,7 +181,7 @@ const GROUPS = [
 	{ key: 'follow_ups', label: 'Follow-ups', hint: 'Nurture leads to revisit and stalled deals to chase.' },
 	{ key: 'new_leads', label: 'New leads to contact' },
 	{ key: 'closing_soon', label: 'Closing soon' },
-	{ key: 'internal_tasks', label: 'Internal tasks' },
+	{ key: 'internal_tasks', label: 'Project tasks' },
 ]
 
 const route = useRoute()
@@ -189,6 +193,7 @@ const now = ref(siteNow())
 const date = computed(() => route.query.date || today.value)
 const isToday = computed(() => date.value === today.value)
 
+const newTaskOpen = ref(false)
 const state = useQuery('ob_revops.api.my_day.get_day', () => ({ date: date.value }))
 const day = useQuery('ob_projects.api.timesheets.get_day', () => ({ date: date.value }))
 
@@ -484,14 +489,27 @@ function tick() {
 	now.value = siteNow()
 }
 
+// ob_projects announces task and block changes, so its My Day and this one stay in step.
+const { $socket } = globalStore()
+const LIVE_EVENTS = ['ob_task_updated', 'ob_block_updated']
+// Events are site-wide; a burst of them makes one refetch.
+let liveTimer = null
+const liveReload = () => {
+	clearTimeout(liveTimer)
+	liveTimer = setTimeout(reload, 500)
+}
+
 let timer = null
 onMounted(() => {
 	timer = setInterval(tick, 60 * 1000)
 	window.addEventListener('focus', tick)
+	for (const event of LIVE_EVENTS) $socket?.on(event, liveReload)
 })
 onUnmounted(() => {
 	clearInterval(timer)
 	window.removeEventListener('focus', tick)
+	for (const event of LIVE_EVENTS) $socket?.off(event, liveReload)
+	clearTimeout(liveTimer)
 })
 
 // Open the timeline scrolled to the working day (or to now).

@@ -148,7 +148,8 @@ class TestGroups(MyDayCase):
 		self.assertIn(soon.name, names)
 		self.assertNotIn(far.name, names)
 
-	def test_internal_tasks_assigned_to_me_are_listed(self):
+	def test_project_tasks_assigned_to_me_are_listed_whatever_the_engagement(self):
+		# The same list ob_projects' My Day shows, so both pages agree.
 		internal = frappe.get_doc(
 			doctype="Project", project_name=f"Marketing {self.suffix}", engagement="Internal"
 		).insert(ignore_permissions=True)
@@ -157,11 +158,29 @@ class TestGroups(MyDayCase):
 		).insert(ignore_permissions=True)
 		ours = frappe.get_doc(doctype="Task", subject="Write blog", project=internal.name).insert(ignore_permissions=True)
 		delivery = frappe.get_doc(doctype="Task", subject="Build report", project=client.name).insert(ignore_permissions=True)
+		other = frappe.get_doc(doctype="Task", subject="Not mine", project=internal.name).insert(ignore_permissions=True)
 		for task in (ours, delivery):
 			assign_to.add({"assign_to": [self.user], "doctype": "Task", "name": task.name})
 		names = self.names("internal_tasks")
 		self.assertIn(ours.name, names)
-		self.assertNotIn(delivery.name, names)
+		self.assertIn(delivery.name, names)
+		self.assertNotIn(other.name, names)
+
+	def test_ob_projects_day_hook_gets_crm_work_with_links_and_no_project_tasks(self):
+		lead = self.lead()
+		cards = my_day.day_cards(self.user, today())
+		card = next(card for card in cards if card["name"] == lead.name)
+		self.assertEqual((card["group"], card["group_label"], card["url"]), ("new_leads", "New leads to contact", f"/crm/leads/{lead.name}"))
+		self.assertFalse([card for card in cards if card["doctype"] == "Task"])
+
+	def test_a_crm_block_from_any_page_must_be_the_owners(self):
+		lead = self.lead()
+		block = frappe.get_doc(
+			doctype="OB Time Entry", user="Administrator", from_time=f"{today()} 10:00:00", to_time=f"{today()} 10:30:00",
+			reference_doctype="CRM Lead", reference_name=lead.name,
+		)
+		with self.assertRaises(frappe.PermissionError):
+			block.insert(ignore_permissions=True)
 
 	def test_a_lead_without_a_name_reads_as_its_organization(self):
 		# CRM requires a first name on insert, but imported rows can still carry an

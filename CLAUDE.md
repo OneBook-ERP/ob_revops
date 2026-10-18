@@ -45,11 +45,20 @@ CRM's own context. Consequences worth knowing:
   pinned version.
 
 **My Day shares its hours with ob_projects.** CRM blocks are `OB Time Entry`
-rows with `reference_doctype`/`reference_name` (custom fields owned here) and the
-CRM activity type from FCRM Settings. Moving, splitting, removing and submitting
+rows with `reference_doctype`/`reference_name`/`reference_url` (ob_projects' fields)
+and the CRM activity type from FCRM Settings (`my_day.block_before_insert`, which
+also checks the booker owns the record). Moving, splitting, removing and submitting
 call ob_projects' endpoints, so both My Day pages agree and one day is one
-timesheet. Using it needs an Employee record and the Projects User role on top of
-Sales User.
+timesheet. Both list the same work: CRM's lists every open project task assigned to
+you, and ob_projects' shows CRM's leads, deals and tasks through the
+`ob_projects_day_sources` hook (`my_day.day_cards`). CRM's My Day refetches on
+ob_projects' `ob_task_updated` and `ob_block_updated`. Using it needs an Employee
+record and the Projects User role on top of Sales User.
+
+**Projects in CRM are those of teams ticked "Share outside OB Projects"** (OB Team
+`share_outside`, ob_projects' field; `tasks/projects.py`). The New task dialog
+(Tasks page Create, My Day, a campaign) makes a project task on one of them, or a
+CRM Task on a lead or deal, and can create an internal project for a shared team.
 
 **Money is on permlevel 1; permissions live in code.** `foundations/permissions.py`
 puts the deal value split, campaign budget/target CPL and ad spend on permlevel 1
