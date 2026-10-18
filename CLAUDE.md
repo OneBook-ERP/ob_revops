@@ -148,8 +148,8 @@ A converted deal skips the source check: the lead was the gate.
 **Names CRM depends on.** CRM defaults new leads to `New`, marks converted ones
 `Qualified` with `db_set` (skipping validation — so the ICP-fit-to-qualify rule
 only catches hand edits), and its Facebook sync writes source `Facebook`. All
-three records stay; `SOURCE_ALIASES` turns `Facebook` into Meta Ads + offer Meta
-Lead Form. Deal lost reasons reuse CRM's own names (Pricing, Competition, Budget
+three records stay. `Facebook` stays the source (the sync can't tell paid from
+organic); the Facebook Lead Form's campaign and offer fill the lead. Deal lost reasons reuse CRM's own names (Pricing, Competition, Budget
 Constraints, …) rather than duplicating them.
 
 ## Where it sits

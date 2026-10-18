@@ -283,6 +283,6 @@ class TestMetaLeadForm(IntegrationTestCase):
 		lead = frappe.get_doc(
 			{"doctype": "CRM Lead", "first_name": "Fb", "source": "Facebook", "facebook_form_id": form_id, "email": unique_email()}
 		).insert(ignore_permissions=True)
-		self.assertEqual(lead.source, "Meta Ads")
+		self.assertEqual(lead.source, "Facebook")
 		self.assertEqual(lead.campaign, campaign)
 		self.assertEqual(lead.offer, "Process Audit")

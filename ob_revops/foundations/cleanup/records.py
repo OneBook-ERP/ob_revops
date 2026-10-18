@@ -41,7 +41,7 @@ def deal_fixes(deal, lead_values, settings):
 def gaps():
 	"""What no script should guess: counts for people to work through."""
 	return {
-		"duplicate leads (see Insights > Data quality to merge)": _duplicate_count(),
+		"duplicate leads (merge in Lead Lists > Duplicates)": _duplicate_count(),
 		"leads with no email, mobile or phone": count(
 			"select count(*) from `tabCRM Lead` where ifnull(email,'')='' and ifnull(mobile_no,'')='' and ifnull(phone,'')=''"
 		),
