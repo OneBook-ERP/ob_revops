@@ -53,7 +53,7 @@ only by editing this file in the same commit and saying so in your report.
 | CRM Lead | `contact_attempts` | Int | sales |
 | CRM Deal | `won_project` | Link Project | sales |
 
-Already built (core): lead/deal `icp_fit`, `offer`, `campaign`, `mql`, `mql_on`, `revisit_on`, `utm_*`, click IDs, first touch; deal `implementation_fee`, `hosting_mrr`, `support_amc`, `follow_up_on`, `competitor`; `CRM Lead Source.channel_group`/`is_paid`; `UTM Campaign.channel`/`start_date`/`end_date`/`budget`; `OB Time Entry.reference_doctype`/`reference_name`.
+Already built (core): lead/deal `icp_fit`, `offer`, `campaign`, `mql`, `mql_on`, `revisit_on`, `utm_*`, click IDs, first touch; deal `implementation_fee`, `hosting_mrr`, `support_amc`, `follow_up_on`, `competitor`; `CRM Lead Source.channel_group`/`is_paid`; `UTM Campaign.channel`/`start_date`/`end_date`/`budget`. (`OB Time Entry.reference_doctype`/`reference_name`/`reference_url` are ob_projects' own since 2026-10-18.)
 
 ## Roles (foundations makes, everyone uses)
 

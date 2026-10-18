@@ -98,7 +98,9 @@ def complete_task(name, outcome, next_title=None, next_type=None, next_due=None)
 
 
 @frappe.whitelist(methods=["POST"])
-def create_next_step(reference_doctype, reference_docname, title, task_type=None, due_date=None, assigned_to=None):
+def create_next_step(
+	reference_doctype, reference_docname, title, task_type=None, due_date=None, assigned_to=None, description=None
+):
 	title = (title or "").strip()
 	if not title:
 		frappe.throw(_("Say what the next step is."))
@@ -115,6 +117,7 @@ def create_next_step(reference_doctype, reference_docname, title, task_type=None
 		assigned_to=assigned_to or frappe.session.user,
 		reference_doctype=reference_doctype if reference_docname else None,
 		reference_docname=reference_docname or None,
+		description=description or None,
 	).insert(ignore_permissions=True)
 	return task.name
 

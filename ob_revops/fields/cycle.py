@@ -72,7 +72,7 @@ def get_custom_fields():
 					"fieldtype": "Link",
 					"label": "Launch checklist project",
 					"options": "Project",
-					"description": "Empty: an internal project called “Marketing – Paid”, made on first launch.",
+					"description": "Empty: no launch checklist is made.",
 				},
 				{
 					"fieldname": "launch_checklist",

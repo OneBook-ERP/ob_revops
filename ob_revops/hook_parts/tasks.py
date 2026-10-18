@@ -12,7 +12,11 @@ doc_events = {
 	"Event": {"on_update": "ob_revops.tasks.calendar.event_on_update"},
 	"CRM Call Log": {"on_update": "ob_revops.tasks.outcomes.call_log_on_update"},
 	"Task": {"before_insert": "ob_revops.tasks.marketing.task_before_insert"},
+	"OB Time Entry": {"before_insert": "ob_revops.api.my_day.block_before_insert"},
 }
+
+# ob_projects' My Day lists CRM work waiting for a time through this hook.
+ob_projects_day_sources = ["ob_revops.api.my_day.day_cards"]
 
 after_install = "ob_revops.tasks.setup.after_migrate"
 after_migrate = "ob_revops.tasks.setup.after_migrate"

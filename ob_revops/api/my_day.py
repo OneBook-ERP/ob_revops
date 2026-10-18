@@ -20,6 +20,13 @@ TASK_CLOSED = ("Done", "Canceled")
 # How long a card books when dropped, by group. Internal tasks use their size.
 MINUTES = {"crm_tasks": 30, "follow_ups": 30, "new_leads": 30, "closing_soon": 60, "internal_tasks": 60}
 GROUP_LIMIT = 50
+GROUP_LABELS = {
+	"carried_over": "Carried over",
+	"crm_tasks": "CRM tasks",
+	"follow_ups": "Follow-ups",
+	"new_leads": "New leads to contact",
+	"closing_soon": "Closing soon",
+}
 LEAD_TITLE_FIELDS = ["name", "lead_name", "organization", "email", "mobile_no"]
 DEAL_TITLE_FIELDS = ["name", "organization", "organization_name", "lead_name"]
 
@@ -30,8 +37,29 @@ def get_day(date):
 	user = frappe.session.user
 	day = getdate(date)
 	settings = frappe.get_cached_doc("FCRM Settings")
-	window = cint(settings.get("closing_window_days")) or 14
+	return {
+		"date": str(day),
+		"blocks": day_blocks(user, day),
+		"groups": waiting(user, day, with_project_tasks=True),
+		"settings": {"crm_activity_type": settings.get("crm_activity_type")},
+	}
 
+
+def day_cards(user, date, team=None):
+	"""ob_projects' My Day hook (`ob_projects_day_sources`): the CRM work waiting
+	for a time. Project tasks it lists itself."""
+	groups = waiting(user, getdate(date), with_project_tasks=False)
+	return [
+		{**item, "group": key, "group_label": GROUP_LABELS[key], "url": item["route"]}
+		for key, items in groups.items()
+		for item in items
+	]
+
+
+def waiting(user, day, with_project_tasks):
+	"""Cards waiting for a time, by group, with those booked before and never since
+	moved to "carried_over"."""
+	window = cint(frappe.get_cached_doc("FCRM Settings").get("closing_window_days")) or 14
 	# Cards booked from this day on are left out in SQL, so each group's limit
 	# counts only cards still waiting for a time.
 	booked = _booked_from(user, day)
@@ -40,24 +68,19 @@ def get_day(date):
 		"follow_ups": follow_ups(user, day, booked),
 		"new_leads": new_leads(user, booked),
 		"closing_soon": closing_soon(user, day, window, booked),
-		"internal_tasks": internal_tasks(user, booked),
 	}
+	if with_project_tasks:
+		groups["internal_tasks"] = internal_tasks(user, booked)
 	before_day = _booked_before(user, day, [item for items in groups.values() for item in items])
 	carried_over = []
 	for key, items in groups.items():
-		waiting = []
+		waiting_now = []
 		for item in items:
 			# Booked before, never since, still open: it needs a place again.
-			(carried_over if (item["doctype"], item["name"]) in before_day else waiting).append(item)
-		groups[key] = waiting
+			(carried_over if (item["doctype"], item["name"]) in before_day else waiting_now).append(item)
+		groups[key] = waiting_now
 	groups["carried_over"] = carried_over
-
-	return {
-		"date": str(day),
-		"blocks": day_blocks(user, day),
-		"groups": groups,
-		"settings": {"crm_activity_type": settings.get("crm_activity_type")},
-	}
+	return groups
 
 
 @frappe.whitelist(methods=["POST"])
@@ -77,24 +100,32 @@ def schedule(doctype, name, from_time, to_time):
 def _book_crm(doctype, name, from_time, to_time):
 	assert_internal()
 	user = frappe.session.user
-	if doctype not in CRM_DOCTYPES or not is_mine(doctype, name, user):
-		frappe.throw(_("You can only book your own leads, deals and tasks."), frappe.PermissionError)
 	if get_datetime(to_time) <= get_datetime(from_time):
 		frappe.throw(_("A block has to end after it starts."))
 	assert_day_open(user, getdate(from_time))
-
 	block = frappe.get_doc(
 		doctype="OB Time Entry",
 		user=user,
 		from_time=from_time,
 		to_time=to_time,
-		title=record_title(doctype, name),
 		reference_doctype=doctype,
 		reference_name=name,
-		activity_type=frappe.get_cached_doc("FCRM Settings").get("crm_activity_type") or None,
+		reference_url=_route(doctype, name),
 	)
 	block.insert()
 	return block.name
+
+
+def block_before_insert(doc, method=None):
+	"""A block booked on a CRM record, from either My Day: only the record's owner
+	books it, and it gets the record's title and the CRM activity type."""
+	if not doc.get("reference_name"):
+		return
+	if doc.reference_doctype not in CRM_DOCTYPES or not is_mine(doc.reference_doctype, doc.reference_name, doc.user):
+		frappe.throw(_("You can only book your own leads, deals and tasks."), frappe.PermissionError)
+	doc.title = doc.title or record_title(doc.reference_doctype, doc.reference_name)
+	# ob_projects fills its own default; CRM time is logged as the CRM activity type.
+	doc.activity_type = frappe.get_cached_doc("FCRM Settings").get("crm_activity_type") or doc.activity_type
 
 
 @frappe.whitelist(methods=["POST"])
@@ -225,23 +256,22 @@ def internal_tasks(user, booked=frozenset()):
 		)
 		if ("Task", name) not in booked
 	]
-	internal_projects = frappe.get_all("Project", filters={"engagement": "Internal"}, pluck="name")
-	if not assigned or not internal_projects:
+	# Every open assigned task, whatever the project: the same list ob_projects' My Day shows.
+	if not assigned:
 		return []
 	rows = frappe.get_all(
 		"Task",
-		filters={
-			"name": ["in", assigned],
-			"project": ["in", internal_projects],
-			"cycle_status": ["not in", DONE_STATUSES],
-		},
+		filters={"name": ["in", assigned], "cycle_status": ["not in", DONE_STATUSES]},
 		fields=["name", "subject", "exp_end_date", "project", "task_size"],
 		order_by="exp_end_date asc",
 		limit=GROUP_LIMIT,
 	)
 	sizes = dict(frappe.get_all("Task Size", fields=["name", "minutes"], as_list=True))
 	projects = dict(
-		frappe.get_all("Project", filters={"name": ["in", internal_projects]}, fields=["name", "project_name"], as_list=True)
+		frappe.get_all(
+			"Project", filters={"name": ["in", [row.project for row in rows if row.project] or [""]]},
+			fields=["name", "project_name"], as_list=True,
+		)
 	)
 	return [
 		_item(

@@ -3,14 +3,23 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from ob_revops.cycle.launch import MARKETING_PROJECT_NAME, create_launch_checklist, launch_tasks
+from ob_revops.cycle.launch import create_launch_checklist, launch_tasks
 from ob_revops.tests.cycle_fixtures import make_campaign
+from ob_revops.tests.test_my_day import company
 
 CHECKLIST = "Landing page live\nTracking firing"
 
 
+def launch_project():
+	name = "Launch Test Project"
+	found = frappe.db.get_value("Project", {"project_name": name})
+	if found:
+		return found
+	return frappe.get_doc(doctype="Project", project_name=name, company=company(), engagement="Internal").insert(ignore_permissions=True).name
+
+
 def checklist_settings():
-	values = {"launch_checklist": CHECKLIST}
+	values = {"launch_checklist": CHECKLIST, "marketing_project": launch_project()}
 	return patch("ob_revops.cycle.settings.get", side_effect=lambda f: values.get(f))
 
 
@@ -25,8 +34,7 @@ class TestLaunchChecklist(IntegrationTestCase):
 			fields=["subject", "project"],
 		)
 		self.assertEqual(len(tasks), 2)
-		project = frappe.db.get_value("Project", tasks[0].project, ["project_name", "engagement"], as_dict=True)
-		self.assertEqual((project.project_name, project.engagement), (MARKETING_PROJECT_NAME, "Internal"))
+		self.assertEqual({task.project for task in tasks}, {launch_project()})
 		self.assertTrue(any("Landing page live" in t.subject for t in tasks))
 
 	def test_making_the_checklist_twice_makes_it_once(self):

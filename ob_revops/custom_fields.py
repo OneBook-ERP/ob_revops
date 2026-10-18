@@ -109,13 +109,6 @@ def _core_fields():
 			],
 			"slug",
 		),
-		"OB Time Entry": _chain(
-			[
-				{"fieldname": "reference_doctype", "fieldtype": "Link", "label": "Reference Type", "options": "DocType", "read_only": 1},
-				{"fieldname": "reference_name", "fieldtype": "Dynamic Link", "label": "Reference", "options": "reference_doctype", "read_only": 1},
-			],
-			"activity_type",
-		),
 		"FCRM Settings": _chain(
 			[
 				{"fieldname": "revops_tab", "fieldtype": "Tab Break", "label": "RevOps"},

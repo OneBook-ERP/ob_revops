@@ -113,8 +113,37 @@ const PAGE_EDITS = [
 	},
 ]
 
+// The Tasks page's Create opens RevOps' New task dialog: a task for a project, a lead or a deal.
+const TASK_EDITS = [
+	{
+		name: 'tasks: create opens New task',
+		file: 'src/pages/Tasks.vue',
+		find: `        @click="createTask"\n`,
+		replace: `        @click="revopsNewTask = true"\n`,
+	},
+	{
+		name: 'tasks: New task dialog',
+		file: 'src/pages/Tasks.vue',
+		find: `  </LayoutHeader>\n`,
+		replace: `  </LayoutHeader>\n  <RevopsNewTask v-model:open="revopsNewTask" defaultFor="CRM Lead" @created="tasks.reload()" />\n`,
+	},
+	{
+		name: 'tasks: New task import',
+		file: 'src/pages/Tasks.vue',
+		find: `import { computed, ref } from 'vue'\n`,
+		replace: `import { computed, ref } from 'vue'\nimport RevopsNewTask from '@/revops/tasks/NewTaskDialog.vue'\n`,
+	},
+	{
+		name: 'tasks: New task state',
+		file: 'src/pages/Tasks.vue',
+		find: `const showDeleteTaskModal = ref(false)\n`,
+		replace: `const showDeleteTaskModal = ref(false)\nconst revopsNewTask = ref(false)\n`,
+	},
+]
+
 const EDITS = [
 	...PAGE_EDITS,
+	...TASK_EDITS,
 	{
 		name: 'vite: build into ob_revops',
 		file: 'vite.config.js',
