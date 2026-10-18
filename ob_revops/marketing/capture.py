@@ -202,6 +202,7 @@ def create_inbound_lead(
 		**person,
 		**{field: last_touch.get(field) for field in touch_rules.TOUCH_FIELDS if last_touch.get(field)},
 		"source": source or touch_rules.channel_for(first_touch),
+		"referral_partner": touch_rules.partner_for(first_touch) or touch_rules.partner_for(last_touch),
 		"campaign": campaign,
 		"offer": offer,
 		"first_touch_on": _when(first_touch.get("at")),

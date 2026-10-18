@@ -72,6 +72,8 @@ def _channel(touch):
 		return "LinkedIn Ads"
 	source = (touch.get("utm_source") or "").lower()
 	paid = is_paid(touch.get("utm_medium"))
+	if partner_for(touch):
+		return "Sales Partner"
 	if source:
 		if source in SOCIAL_SOURCES:
 			# Facebook has no organic channel of its own in the model.
@@ -93,6 +95,12 @@ def _channel(touch):
 	if any(part in host for part in SEARCH_REFERRERS):
 		return "Website - Search"
 	return "Website - Unattributed"
+
+
+def partner_for(touch):
+	"""The Sales Partner whose referral code is the link's utm_source."""
+	code = cstr((touch or {}).get("utm_source")).strip()
+	return frappe.db.get_value("Sales Partner", {"referral_code": code}) if code else None
 
 
 def _known(channel):

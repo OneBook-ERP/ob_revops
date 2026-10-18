@@ -2,6 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from ob_revops.marketing import capture, touch
+from ob_revops.sales import partners
 
 
 def unique_email():
@@ -74,6 +75,17 @@ class TestWebsiteCapture(IntegrationTestCase):
 		self.assertEqual(first.keys(), again.keys())
 		self.assertEqual(len(first["followup"]), len(again["followup"]))
 		self.assertNotIn("lead", again)
+
+	def test_a_partners_referral_code_credits_the_partner(self):
+		frappe.set_user("Administrator")
+		code = f"partner-{frappe.generate_hash(length=5)}"
+		partner = partners.save_partner({"partner_name": f"Acme {code}"})
+		frappe.db.set_value("Sales Partner", partner, "referral_code", code)
+		frappe.set_user("Guest")
+		known = self.submit(first_name="Ref", email=unique_email(), touch={"utm_source": code, "utm_medium": "referral", "landing_page": "https://onebook.app/"})
+		unknown = self.submit(first_name="Ref", email=unique_email(), touch={"utm_source": "partner-nobody", "utm_medium": "referral", "landing_page": "https://onebook.app/"})
+		self.assertEqual(frappe.db.get_value("CRM Lead", known["lead"], ["source", "referral_partner"]), ("Sales Partner", partner))
+		self.assertEqual(frappe.db.get_value("CRM Lead", unknown["lead"], ["source", "referral_partner"]), ("Website - Unattributed", None))
 
 	def test_a_follow_up_lands_on_the_lead_once(self):
 		frappe.local.request_ip = "test-ip"

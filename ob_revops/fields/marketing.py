@@ -69,7 +69,7 @@ def get_custom_fields():
 					"fieldname": "consent_wording",
 					"fieldtype": "Small Text",
 					"label": "Consent wording on forms",
-					"default": "I agree that OneBook may contact me about its services and use my details to measure its advertising, as described in the privacy notice.",
+					"default": "By submitting, you agree to our Terms and Privacy Policy, including use of your details for advertising measurement.",
 					"description": "Shown next to the consent box by the onebook.app snippet and stored on each lead that ticks it (DPDP).",
 				},
 			],

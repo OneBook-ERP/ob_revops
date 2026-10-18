@@ -67,6 +67,7 @@ PARTNER_SIDE_PANEL = [
 					"profession",
 					"partner_status",
 					"partner_owner",
+					"referral_code",
 				],
 			}
 		],
@@ -176,8 +177,14 @@ def ensure_side_panels():
 
 
 def ensure_partner_side_panel():
+	from ob_revops.setup import _load_layout, _save_layout, add_fields
+
 	name = "Sales Partner-Side Panel"
 	if frappe.db.exists("CRM Fields Layout", name):
+		# The referral code is the utm_source on the partner's links (marketing.touch).
+		layout = _load_layout(name)
+		if layout is not None and add_fields(layout, [("referral_code", "partner_owner")]):
+			_save_layout(name, layout)
 		return
 	frappe.get_doc(
 		{
