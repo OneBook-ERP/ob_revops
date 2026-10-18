@@ -12,7 +12,7 @@ FIRST_TOUCH_FIELDS = ("first_touch_on", "first_touch_source", "first_touch_mediu
 DEAL_ATTRIBUTION = (*touch_rules.TOUCH_FIELDS, *FIRST_TOUCH_FIELDS, "offer", "campaign", "fbc", "fbp")
 
 
-def lead_fixes(lead, settings):
+def lead_fixes(lead):
 	fills = {}
 	email = touch_rules.normalise_email(lead.email)
 	if lead.email and email != lead.email:
@@ -22,8 +22,7 @@ def lead_fixes(lead, settings):
 		fills["source"] = alias[0]
 		if not lead.offer:
 			fills["offer"] = alias[1]
-	if lead.status == "Nurture" and not lead.revisit_on:
-		fills["revisit_on"] = add_days(today(), cint(settings.get("nurture_revisit_days")) or 30)
+	# Nurture leads without a revisit date are left for their owner to date.
 	return fills
 
 

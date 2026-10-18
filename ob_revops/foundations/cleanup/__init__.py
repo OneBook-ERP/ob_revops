@@ -41,7 +41,7 @@ def plan():
 	changes, lead_values = [], {}
 	for name in frappe.get_all("CRM Lead", pluck="name", order_by="creation asc"):
 		lead = frappe.get_doc("CRM Lead", name)
-		fills = {**website_notes.lead_fills(lead, comments.get(name, [])), **records.lead_fixes(lead, settings)}
+		fills = {**website_notes.lead_fills(lead, comments.get(name, [])), **records.lead_fixes(lead)}
 		lead_values[name] = {**lead.as_dict(), **fills}
 		if fills:
 			changes.append(("CRM Lead", name, {field: (lead.get(field), value) for field, value in fills.items()}))
