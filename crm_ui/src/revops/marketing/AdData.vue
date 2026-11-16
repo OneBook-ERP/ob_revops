@@ -83,9 +83,9 @@
 							v-if="CONVERSIONS.includes(row.platform)"
 							class="mt-4"
 							type="textarea"
-							label="Conversion events (one per line: MQL / Qualified / Demo / Won = platform id)"
+							label="Conversion events (one per line: New / MQL / Qualified / Demo / Won = platform event)"
 							v-model="forms[row.platform].conversion_actions"
-							placeholder="MQL = 554&#10;Qualified = 555&#10;Won = 556"
+							:placeholder="CONVERSION_EXAMPLES[row.platform]"
 						/>
 						<div v-if="CONVERSIONS.includes(row.platform)" class="mt-4 grid gap-4 sm:grid-cols-3">
 							<FormControl
@@ -163,6 +163,12 @@ const HINTS = {
 	Other: 'Columns: Date, Campaign, Campaign ID, Impressions, Clicks, Spend, Currency, Leads.',
 }
 const CONVERSIONS = ['Google Ads', 'Meta Ads', 'LinkedIn Ads']
+// Meta takes event names; Google and LinkedIn take their conversion action ids.
+const CONVERSION_EXAMPLES = {
+	'Meta Ads': 'New = Lead\nMQL = MQL\nQualified = Qualified\nDemo = Demo\nWon = Purchase',
+	'Google Ads': 'MQL = 554\nQualified = 555\nWon = 556',
+	'LinkedIn Ads': 'Qualified = 987\nWon = 988',
+}
 const ERROR_COLUMNS = [
 	{ key: 'row', label: 'Row' },
 	{ key: 'error', label: 'Problem' },

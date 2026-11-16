@@ -106,7 +106,7 @@
    "fieldname": "conversion_actions",
    "fieldtype": "Small Text",
    "label": "Conversion Events",
-   "description": "One per line: CRM event = platform id. Events: Qualified, Demo, Won. E.g. Won=customers/123/conversionActions/456"
+   "description": "One per line: CRM event = platform event. Events: New, MQL, Qualified, Demo, Won. Meta takes event names (Won=Purchase); Google a conversion action (Won=customers/123/conversionActions/456)"
   },
   {
    "fieldname": "test_mode",

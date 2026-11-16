@@ -10,7 +10,7 @@ import frappe
 from frappe.utils import cint, cstr, flt
 
 from ob_revops.marketing import http, organic, spend
-from ob_revops.marketing.connectors import days, digits, require, secret
+from ob_revops.marketing.connectors import days, digits, epoch_seconds, require, secret
 from ob_revops.marketing.http import PlatformError
 
 GRAPH = "https://graph.facebook.com"
@@ -85,7 +85,7 @@ def send_capi(integration, event, event_name, identity):
 		"data": [
 			{
 				"event_name": event_name,
-				"event_time": int(event.happened_at.timestamp()),
+				"event_time": int(epoch_seconds(event.happened_at)),
 				"action_source": "system_generated",
 				"event_id": event.name,
 				"user_data": user_data,

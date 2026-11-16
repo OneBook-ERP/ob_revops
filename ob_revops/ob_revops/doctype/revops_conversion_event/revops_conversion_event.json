@@ -15,7 +15,8 @@
   "value",
   "sent_at",
   "attempts",
-  "error"
+  "error",
+  "response"
  ],
  "fields": [
   {
@@ -87,6 +88,13 @@
    "fieldname": "error",
    "fieldtype": "Small Text",
    "label": "Error"
+  },
+  {
+   "fieldname": "response",
+   "fieldtype": "Small Text",
+   "label": "Platform Response",
+   "read_only": 1,
+   "description": "What the platform answered, e.g. Meta's events_received, messages and fbtrace_id."
   }
  ],
  "index_web_pages_for_search": 0,

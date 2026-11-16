@@ -1,7 +1,12 @@
 import hashlib
+import os
+import time
+from contextlib import contextmanager
+from zoneinfo import ZoneInfo
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import get_system_timezone
 
 from ob_revops.marketing import conversions
 from ob_revops.tests.marketing_fakes import FakePlatform, integration
@@ -178,3 +183,54 @@ class TestQualitySignals(ConversionCase):
 			conversions.send(event.name)
 		self.assertEqual(fake.calls, [])
 		self.assertEqual(frappe.db.get_value("RevOps Conversion Event", event.name, "status"), "Skipped")
+
+
+class TestMetaCrmIntegration(ConversionCase):
+	def test_event_time_is_unix_time_even_on_a_utc_server(self):
+		integration("Meta Ads", property_id="dataset-1", access_token="tok", conversion_actions="Qualified=Qualified")
+		lead = self.lead(marketing_consent=1, source="Meta Ads")
+		fake = FakePlatform([("POST", "dataset-1/events", "meta_capi_events.json")])
+		with utc_server(), fake.patch():
+			self.qualify(lead)
+		happened_at = frappe.db.get_value("RevOps Conversion Event", {"reference_name": lead.name}, "happened_at")
+		expected = happened_at.replace(tzinfo=ZoneInfo(get_system_timezone())).timestamp()
+		self.assertEqual(fake.calls[0]["json"]["data"][0]["event_time"], int(expected))
+
+	def test_a_new_lead_sends_the_raw_lead_stage(self):
+		integration("Meta Ads", property_id="dataset-1", access_token="tok", conversion_actions="New=Lead")
+		fake = FakePlatform([("POST", "dataset-1/events", "meta_capi_events.json")])
+		with fake.patch():
+			self.lead(marketing_consent=1, source="Meta Ads")
+		self.assertEqual(fake.calls[0]["json"]["data"][0]["event_name"], "Lead")
+
+	def test_consent_ticked_only_on_the_deal_still_sends_its_events(self):
+		integration("Meta Ads", property_id="dataset-1", access_token="tok", conversion_actions="Won=Purchase")
+		lead = self.lead(marketing_consent=0, source="Meta Ads", offer="Process Audit")
+		organization = f"Conv Org {unique()}"
+		frappe.get_doc({"doctype": "CRM Organization", "organization_name": organization}).insert()
+		deal = frappe.get_doc(
+			{"doctype": "CRM Deal", "lead": lead.name, "organization": organization, "source": "Meta Ads", "marketing_consent": 1}
+		).insert()
+		fake = FakePlatform([("POST", "dataset-1/events", "meta_capi_events.json")])
+		with fake.patch():
+			deal.status = "Won"
+			deal.save()
+		self.assertEqual(len(fake.calls), 1)
+		event = frappe.db.get_value("RevOps Conversion Event", {"reference_name": lead.name, "event": "Won"}, ["status", "response"], as_dict=True)
+		self.assertEqual(event.status, "Sent")
+		self.assertIn("fbtrace_id", event.response)
+
+
+@contextmanager
+def utc_server():
+	previous = os.environ.get("TZ")
+	os.environ["TZ"] = "UTC"
+	time.tzset()
+	try:
+		yield
+	finally:
+		if previous is None:
+			os.environ.pop("TZ")
+		else:
+			os.environ["TZ"] = previous
+		time.tzset()
