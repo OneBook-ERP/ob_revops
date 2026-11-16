@@ -13,7 +13,7 @@ import frappe
 from frappe.utils import cint, cstr, flt, getdate
 
 from ob_revops.marketing import http, oauth, organic, spend
-from ob_revops.marketing.connectors import digits, require
+from ob_revops.marketing.connectors import digits, epoch_seconds, require
 
 BASE = "https://api.linkedin.com/rest"
 DEFAULT_VERSION = "202609"
@@ -176,7 +176,7 @@ def send_conversion(integration, event, rule, identity):
 		user_ids.append({"idType": "LINKEDIN_FIRST_PARTY_ADS_TRACKING_UUID", "idValue": identity["li_fat_id"]})
 	payload = {
 		"conversion": rule if rule.startswith("urn:") else f"urn:lla:llaPartnerConversion:{digits(rule)}",
-		"conversionHappenedAt": int(event.happened_at.timestamp() * 1000),
+		"conversionHappenedAt": int(epoch_seconds(event.happened_at) * 1000),
 		"conversionValue": {"currencyCode": "INR", "amount": f"{flt(event.value):.2f}"},
 		"user": {"userIds": user_ids},
 		"eventId": event.name,

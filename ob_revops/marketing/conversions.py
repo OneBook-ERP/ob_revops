@@ -3,7 +3,8 @@ qualified, reached a demo, or bought — so their bidding optimises for customer
 not form fills.
 
 Nothing is sent for a person who did not tick the consent box (DPDP): the gate is
-`marketing_consent` on the lead or deal, checked before any row is even queued.
+`marketing_consent` on the lead or any of its deals (`has_consent`), checked when
+the row is queued and again when it is sent.
 Each (record, platform, event) is sent once; RevOps Conversion Event is the ledger.
 """
 
@@ -16,7 +17,9 @@ from ob_revops.marketing.connectors import google, linkedin, meta
 from ob_revops.marketing.touch import normalise_email, normalise_mobile
 
 PLATFORMS = ("Google Ads", "Meta Ads", "LinkedIn Ads")
-LEAD_EVENTS = {"Qualified": "Qualified"}
+# "New" is the raw-lead stage: Meta's CRM integration wants every stage of the
+# funnel, starting with the lead's arrival.
+LEAD_EVENTS = {"New": "New", "Qualified": "Qualified"}
 DEAL_EVENTS = {"Demo / Process Audit": "Demo", "Won": "Won"}
 MAX_ATTEMPTS = 5
 DEFAULT_COUNTRY_CODE = "91"
@@ -55,10 +58,10 @@ def deal_on_update(doc, method=None):
 
 def queue(doc, event):
 	"""Record one event per platform that wants it and can match this person."""
-	if not cint(doc.get("marketing_consent")):
+	reference = ("CRM Lead", doc.lead) if doc.doctype == "CRM Deal" and doc.get("lead") else (doc.doctype, doc.name)
+	if not has_consent(*reference):
 		return []
 	person = _person(doc)
-	reference = ("CRM Lead", doc.lead) if doc.doctype == "CRM Deal" and doc.get("lead") else (doc.doctype, doc.name)
 	queued = []
 	for platform in PLATFORMS:
 		integration = _integration(platform)
@@ -88,21 +91,22 @@ def send(name):
 	integration = frappe.get_doc("RevOps Integration", event.platform)
 	person = _person(frappe.get_doc(event.reference_doctype, event.reference_name))
 	target = mapping(integration).get(event.event)
-	if not person["consent"]:
+	if not has_consent(event.reference_doctype, event.reference_name):
 		event.update({"status": "Skipped", "error": "Consent withdrawn before sending."})
 		event.save(ignore_permissions=True)
 		return
 	test = cint(integration.get("test_mode"))
 	event.attempts = cint(event.attempts) + 1
+	response = None
 	try:
 		if event.platform == "Google Ads":
-			google.upload_conversion(integration, event, target, identity(person, phone_format="e164", include=("gclid",)))
+			response = google.upload_conversion(integration, event, target, identity(person, phone_format="e164", include=("gclid",)))
 		elif event.platform == "Meta Ads":
-			meta.send_capi(integration, event, target, identity(person, phone_format="digits", include=("meta_lead_id", "fbc", "fbp")))
+			response = meta.send_capi(integration, event, target, identity(person, phone_format="digits", include=("meta_lead_id", "fbc", "fbp")))
 		elif not test:
-			linkedin.send_conversion(integration, event, target, identity(person, include=("li_fat_id",)))
+			response = linkedin.send_conversion(integration, event, target, identity(person, include=("li_fat_id",)))
 		note = "LinkedIn has no test path; not sent." if test and event.platform == "LinkedIn Ads" else None
-		event.update({"status": "Tested" if test else "Sent", "sent_at": now_datetime(), "error": note})
+		event.update({"status": "Tested" if test else "Sent", "sent_at": now_datetime(), "error": note, "response": _as_text(response)})
 	except Exception as error:
 		event.update({"status": "Failed", "error": cstr(error)[:2000] or error.__class__.__name__})
 	event.save(ignore_permissions=True)
@@ -130,8 +134,19 @@ def _person(doc):
 		"meta_lead_id": lead.get("facebook_lead_id"),
 		"fbc": lead.get("fbc") or fbc_from_click(lead.get("fbclid"), lead.get("creation")),
 		"fbp": lead.get("fbp"),
-		"consent": cint(doc.get("marketing_consent") or lead.get("marketing_consent")),
 	}
+
+
+def has_consent(doctype, name):
+	"""The lead's consent, or a deal's: consent ticked on the deal after conversion
+	counts for the lead it came from. Events of a deal are filed against its lead."""
+	if cint(frappe.db.get_value(doctype, name, "marketing_consent")):
+		return True
+	return doctype == "CRM Lead" and bool(frappe.db.exists("CRM Deal", {"lead": name, "marketing_consent": 1}))
+
+
+def _as_text(response):
+	return cstr(frappe.as_json(response) if isinstance(response, dict | list) else response)[:2000] or None
 
 
 def fbc_from_click(fbclid, seen_at):

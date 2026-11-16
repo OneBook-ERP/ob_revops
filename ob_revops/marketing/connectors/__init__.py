@@ -2,9 +2,10 @@
 the number of rows it wrote; sync.run wraps it in a RevOps Sync Log."""
 
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 import frappe
-from frappe.utils import getdate
+from frappe.utils import get_datetime, get_system_timezone, getdate
 
 from ob_revops.marketing.http import PlatformError
 
@@ -32,3 +33,10 @@ def days(start, end):
 
 def digits(value):
 	return "".join(ch for ch in (value or "") if ch.isdigit())
+
+
+def epoch_seconds(value):
+	"""A stored datetime, naive in the site's time zone, as Unix seconds. Not
+	`datetime.timestamp()`, which reads it in the server's zone: on a UTC server an
+	India site's events landed 5.5 hours in the future."""
+	return get_datetime(value).replace(tzinfo=ZoneInfo(get_system_timezone())).timestamp()

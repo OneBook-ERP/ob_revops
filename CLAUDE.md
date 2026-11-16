@@ -102,11 +102,16 @@ and onechat already do; ob_revops adds only the RevOps layer on top:
   reads first); multi-step forms post later answers to `add_followup` with the
   one-use token `submit_lead` returns. Wizard answers map to CRM fields only on
   exact fits (`defaults.WEBSITE_*_MAP`); the rest stay in the comment.
-- Ad-platform feedback (`marketing/conversions.py`): MQL, Qualified, Demo and Won
-  go to Google, Meta (with fbc/fbp) and LinkedIn for consenting leads only,
-  consent rechecked at send. Campaigns optimise on MQL: Won is too rare to train
-  on. The site's own server-side Lead events are to be switched off. Test mode
-  per integration (Meta test event code, Google validate-only) marks rows Tested.
+- Ad-platform feedback (`marketing/conversions.py`): New, MQL, Qualified, Demo and
+  Won go to Google, Meta (with fbc/fbp) and LinkedIn for consenting leads only
+  (consent on the lead or any of its deals), rechecked at send. Campaigns optimise
+  on MQL: Won is too rare to train on. The site's own server-side Lead events are
+  to be switched off. Test mode per integration (Meta test event code, Google
+  validate-only) marks rows Tested; the platform's reply is kept on the row.
+  Meta's CRM integration matches on its own `lead_id`, so only leads from Meta
+  lead forms (CRM's Facebook lead sync) feed lead-ad optimisation; others go on
+  hashed email/phone. Event times are converted from the site's zone
+  (`connectors.epoch_seconds`): Press servers run UTC.
 - Nurture and timed follow-ups are CRM Workflow Automations, seeded by
   `foundations/flows.py` when missing and never overwritten: Nurture (switched off,
   they email customers), Speed to lead, Win back lost deals, Overdue Nurture
