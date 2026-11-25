@@ -26,3 +26,7 @@ scheduler_events = {
 }
 
 after_migrate = "ob_revops.sales.setup.after_migrate"
+
+# Reps see the bookings they attend; managers see all (sales.demos).
+permission_query_conditions = {"Booking": "ob_revops.sales.demos.booking_query"}
+has_permission = {"Booking": "ob_revops.sales.demos.booking_permission"}

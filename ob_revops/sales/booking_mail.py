@@ -36,6 +36,11 @@ def send_changed(booking, kind, *args):
 		_alert(booking, row.user, headline)
 
 
+def send_reschedule_link(booking):
+	"""After a no-show: the visitor's own link to pick a new time."""
+	_visitor_mail(booking, "reschedule_link")
+
+
 def send_confirmation(booking):
 	_visitor_mail(booking, "booked")
 
@@ -129,8 +134,14 @@ def _visitor_mail(booking, kind):
 		"rescheduled": _("Moved: {0} is now on {1}"),
 		"cancelled": _("Cancelled: {0} on {1}"),
 		"reminder": _("Reminder: {0} on {1}"),
+		"reschedule_link": _("Missed you: pick a new time for {0}"),
 	}[kind].format(meeting.title, context["when"])
-	template = "booking_changed" if kind in ("rescheduled", "cancelled") else "booking_reminder" if kind == "reminder" else "booking_confirmed"
+	template = {
+		"rescheduled": "booking_changed",
+		"cancelled": "booking_changed",
+		"reminder": "booking_reminder",
+		"reschedule_link": "booking_missed",
+	}.get(kind, "booking_confirmed")
 	try:
 		frappe.sendmail(
 			recipients=[booking.visitor_email],

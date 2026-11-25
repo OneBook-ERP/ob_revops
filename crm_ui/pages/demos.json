@@ -1,0 +1,8 @@
+{
+  "label": "Demos",
+  "icon": "calendar-days",
+  "route": "Demos",
+  "path": "/demos",
+  "component": "sales/Demos.vue",
+  "order": 25
+}

@@ -1,5 +1,7 @@
 """CRM API for booked meetings: the Meeting Types settings pane and the Demos page."""
 
+from datetime import datetime, time, timedelta
+
 import frappe
 from frappe import _
 
@@ -97,3 +99,110 @@ def embed_snippet(name):
 		"  })();\n"
 		"</script>"
 	)
+
+
+BOOKING = "Booking"
+MANAGERS = ("Sales Manager", "System Manager")
+ACTIONS = ("reschedule", "cancel", "held", "no_show", "add_person", "send_reschedule_link")
+LIST_LIMIT = 200
+
+
+@frappe.whitelist()
+def get_bookings(start=None, end=None, host=None, view="week", bucket=None):
+	"""The Demos page: a week (start..end) or a list bucket (upcoming, today, past,
+	cancelled). Sales Users see bookings they attend (permission_query_conditions)."""
+	now = frappe.utils.now_datetime()
+	filters = {}
+	order = "starts_on asc"
+	if view == "list":
+		day_start = datetime.combine(now.date(), time.min)
+		filters = {
+			"upcoming": {"starts_on": [">=", now], "status": ["in", ("Booked", "Rescheduled")]},
+			"today": {"starts_on": ["between", [day_start, day_start + timedelta(days=1, seconds=-1)]], "status": ["!=", "Cancelled"]},
+			"past": {"starts_on": ["<", now], "status": ["!=", "Cancelled"]},
+			"cancelled": {"status": "Cancelled"},
+		}.get(bucket or "upcoming", {})
+		order = "starts_on desc" if bucket in ("past", "cancelled") else order
+	else:
+		first = datetime.combine(frappe.utils.getdate(start), time.min)
+		last = datetime.combine(frappe.utils.getdate(end), time.max)
+		filters = {"starts_on": ["between", [first, last]], "status": ["!=", "Cancelled"]}
+	if host:
+		filters["host"] = host
+	rows = frappe.get_list(
+		BOOKING,
+		filters=filters,
+		fields=[
+			"name",
+			"meeting_type",
+			"status",
+			"starts_on",
+			"ends_on",
+			"host",
+			"visitor_name",
+			"visitor_email",
+			"visitor_mobile",
+			"visitor_company",
+			"reference_doctype",
+			"reference_name",
+			"meet_link",
+		],
+		order_by=order,
+		limit=LIST_LIMIT,
+	)
+	attendees = {}
+	for row in frappe.get_all(
+		"Booking Attendee",
+		filters={"parent": ["in", [r.name for r in rows] or [""]], "parenttype": BOOKING},
+		fields=["parent", "user", "role"],
+		order_by="idx asc",
+	):
+		attendees.setdefault(row.parent, []).append({"user": row.user, "role": row.role})
+	return [
+		{
+			**row,
+			"title": frappe.get_cached_value("Meeting Type", row.meeting_type, "title"),
+			"company": row.visitor_company,
+			"attendees": attendees.get(row.name, []),
+			"route": f"/crm/{'deals' if row.reference_doctype == 'CRM Deal' else 'leads'}/{row.reference_name}",
+			"past": frappe.utils.get_datetime(row.starts_on) < now,
+		}
+		for row in rows
+	]
+
+
+@frappe.whitelist(methods=["POST"])
+def act(name, action, **kwargs):
+	from ob_revops.sales import booking_mail, bookings
+
+	if action not in ACTIONS:
+		frappe.throw(_("Unknown action."))
+	frappe.get_doc(BOOKING, name).check_permission("write")
+	if action == "reschedule":
+		return bookings.reschedule(name, kwargs.get("start"), by="host").name
+	if action == "cancel":
+		return bookings.cancel(name, by="host", reason=kwargs.get("reason")).name
+	if action in ("held", "no_show"):
+		return bookings.mark_outcome(name, "Held" if action == "held" else "No-show").name
+	if action == "add_person":
+		return bookings.add_person(name, kwargs.get("user")).name
+	booking_mail.send_reschedule_link(frappe.get_doc(BOOKING, name))
+	return name
+
+
+def booking_query(user):
+	"""permission_query_conditions for Booking: reps see the meetings they attend."""
+	user = user or frappe.session.user
+	if set(MANAGERS) & set(frappe.get_roles(user)):
+		return ""
+	return (
+		"exists (select 1 from `tabBooking Attendee` attendee where attendee.parent = `tabBooking`.name "
+		f"and attendee.parenttype = 'Booking' and attendee.user = {frappe.db.escape(user)})"
+	)
+
+
+def booking_permission(doc, ptype=None, user=None):
+	user = user or frappe.session.user
+	if set(MANAGERS) & set(frappe.get_roles(user)):
+		return True
+	return any(row.user == user for row in doc.attendees)
