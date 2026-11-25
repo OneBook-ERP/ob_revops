@@ -26,5 +26,10 @@ scheduler_events = {
 	"hourly": ["ob_revops.marketing.sync.run_hourly", "ob_revops.marketing.conversions.retry_pending"],
 }
 
+# CRM's Activity feed with WhatsApp bursts added (marketing.whatsapp_activity).
+override_whitelisted_methods = {
+	"crm.api.activities.get_activities": "ob_revops.marketing.whatsapp_activity.get_activities",
+}
+
 after_install = "ob_revops.marketing.setup.after_migrate"
 after_migrate = "ob_revops.marketing.setup.after_migrate"

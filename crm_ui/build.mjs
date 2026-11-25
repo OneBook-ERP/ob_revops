@@ -141,9 +141,56 @@ const TASK_EDITS = [
 	},
 ]
 
+// WhatsApp bursts in the Activity feed, beside calls and emails. The server adds
+// them (marketing.whatsapp_activity); these edits draw them and reload on a message.
+const ACTIVITY = 'src/components/Activities/Activities.vue'
+const ACTIVITY_EDITS = [
+	{
+		name: 'activities: WhatsApp row',
+		file: ACTIVITY,
+		find:
+			`          <div\n            v-else-if="\n              activity.activity_type == 'incoming_call' ||\n` +
+			`              activity.activity_type == 'outgoing_call'\n            "\n            class="mb-4"\n          >\n`,
+		replace:
+			`          <div\n            v-else-if="activity.activity_type == 'whatsapp'"\n            class="mb-4"\n          >\n` +
+			`            <RevopsWhatsAppActivity :activity="activity" @open="changeTabTo('whatsapp')" />\n          </div>\n` +
+			`          <div\n            v-else-if="\n              activity.activity_type == 'incoming_call' ||\n` +
+			`              activity.activity_type == 'outgoing_call'\n            "\n            class="mb-4"\n          >\n`,
+	},
+	{
+		name: 'activities: WhatsApp icon',
+		file: ACTIVITY,
+		find: `      activity.activity_type == 'communication'\n    )\n      return\n`,
+		replace:
+			`      activity.activity_type == 'communication'\n    )\n      return\n` +
+			`    if (activity.activity_type == 'whatsapp') {\n      activity.icon = WhatsAppIcon\n      return\n    }\n`,
+	},
+	{
+		name: 'activities: WhatsApp icon height',
+		file: ACTIVITY,
+		find: `                  'outgoing_call',\n                ].includes(activity.activity_type),\n`,
+		replace: `                  'outgoing_call',\n                  'whatsapp',\n                ].includes(activity.activity_type),\n`,
+	},
+	{
+		name: 'activities: reload on a WhatsApp message',
+		file: ACTIVITY,
+		find: `      whatsappMessages.reload()\n    }\n  })\n`,
+		replace: `      whatsappMessages.reload()\n      all_activities.reload()\n    }\n  })\n`,
+	},
+	{
+		name: 'activities: WhatsApp row import',
+		file: ACTIVITY,
+		find: `import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'\n`,
+		replace:
+			`import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'\n` +
+			`import RevopsWhatsAppActivity from '@/revops/marketing/WhatsAppActivity.vue'\n`,
+	},
+]
+
 const EDITS = [
 	...PAGE_EDITS,
 	...TASK_EDITS,
+	...ACTIVITY_EDITS,
 	{
 		name: 'vite: build into ob_revops',
 		file: 'vite.config.js',
