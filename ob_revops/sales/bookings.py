@@ -191,6 +191,8 @@ def _task(booking, meeting):
 		}
 	)
 	task.flags.from_booking = True
+	# The calendar finds the booking from this while the task is being made.
+	task.flags.booking = booking.name
 	return task.insert(ignore_permissions=True).name
 
 
