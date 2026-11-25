@@ -54,7 +54,10 @@ DOCTYPE_ACCESS = {
 	"Booking": BOOKING_ACCESS,
 	"Host Availability": HOST_HOURS_ACCESS,
 }
-MARKETING_DOCTYPES = tuple(DOCTYPE_ACCESS)
+# Booked meetings and host hours are sales records: marketing sees the funnel in
+# Insights, not visitors' bookings.
+SALES_ONLY_DOCTYPES = ("Booking", "Host Availability")
+MARKETING_DOCTYPES = tuple(doctype for doctype in DOCTYPE_ACCESS if doctype not in SALES_ONLY_DOCTYPES)
 
 MONEY_FIELDS = {
 	"CRM Deal": ("implementation_fee", "hosting_mrr", "support_amc"),
