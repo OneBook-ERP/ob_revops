@@ -7,7 +7,7 @@
 			</template>
 			<template #right-header>
 				<TabButtons v-model="tab" :buttons="TABS.map((t) => ({ label: t, value: t }))" />
-				<Button variant="solid" :label="__('Create')" iconLeft="plus" @click="newOpen = true" />
+				<Button variant="solid" :label="__('Create')" :iconLeft="LucidePlus" @click="newOpen = true" />
 			</template>
 		</LayoutHeader>
 
@@ -91,6 +91,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Avatar, Breadcrumbs, Button, Dialog, FormControl, TabButtons } from 'frappe-ui'
+import LucidePlus from '~icons/lucide/plus'
 import LucideSearch from '~icons/lucide/search'
 import LucideUsers from '~icons/lucide/users'
 import { ListHeader, ListRow, ListRowItem, ListRows, ListView } from '@/revops/compat'

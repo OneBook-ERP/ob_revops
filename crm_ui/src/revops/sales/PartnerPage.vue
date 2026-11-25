@@ -6,7 +6,7 @@
 		<template #right-header>
 			<Dropdown v-if="doc.name" :options="statusOptions" placement="right">
 				<template #default="{ open }">
-					<Button :label="doc.partner_status || __('Onboarding')" :iconRight="open ? 'chevron-up' : 'chevron-down'">
+					<Button :label="doc.partner_status || __('Onboarding')" :iconRight="open ? LucideChevronUp : LucideChevronDown">
 						<template #prefix><IndicatorIcon :class="STATUS_COLOR[doc.partner_status || 'Onboarding']" /></template>
 					</Button>
 				</template>
@@ -17,9 +17,9 @@
 
 	<div v-if="doc.name" class="flex h-full overflow-hidden">
 		<Tabs
-			v-model="tabIndex"
+			v-model="activeTab"
 			:tabs="tabs"
-			class="flex flex-1 flex-col overflow-hidden [&_[role='tab']]:shrink-0 [&_[role='tab']]:px-0 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-7.5 [&_[role='tablist']]:px-5 [&_[role='tabpanel']:not([hidden])]:flex [&_[role='tabpanel']:not([hidden])]:grow"
+			class="flex flex-1 flex-col overflow-hidden [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
 		>
 			<template #tab-panel="{ tab }">
 				<div v-if="tab.name === 'Deals' || tab.name === 'Leads'" class="flex w-full flex-col overflow-hidden">
@@ -35,13 +35,13 @@
 						row-key="name"
 					/>
 					<div v-else class="flex flex-1 flex-col items-center justify-center gap-2 text-ink-gray-4">
-						<component :is="tab.icon" class="h-10 w-10" />
+						<component :is="tab.iconLeft" class="h-10 w-10" />
 						<p>{{ tab.name === 'Deals' ? __('No deals yet') : __('No leads yet. Set Referral Partner on a lead to credit them.') }}</p>
 					</div>
 				</div>
 				<Activities
 					v-else
-					v-model:tabIndex="activityIndex"
+					v-model:activeTab="activeTab"
 					v-model:reload="reloadActivities"
 					doctype="CRM Lead"
 					:docname="doc.crm_lead"
@@ -57,9 +57,9 @@
 				<div class="flex flex-col gap-2.5 truncate">
 					<Tooltip :text="doc.partner_name"><div class="truncate text-3xl-medium text-ink-gray-9">{{ doc.partner_name }}</div></Tooltip>
 					<div class="flex gap-1.5">
-						<Button :tooltip="__('Send an Email')" icon="mail" @click="doc.partner_email ? openUrl(`mailto:${doc.partner_email}`) : toast.error(__('Set an email first'))" />
-						<Button :tooltip="__('Make a Call')" icon="phone" @click="doc.partner_mobile ? openUrl(`tel:${doc.partner_mobile}`) : toast.error(__('Set a mobile first'))" />
-						<Button :tooltip="__('Go to Website')" icon="link" @click="doc.partner_website ? openUrl(doc.partner_website) : toast.error(__('Set a website first'))" />
+						<Button :tooltip="__('Send an Email')" :icon="LucideMail" @click="doc.partner_email ? openUrl(`mailto:${doc.partner_email}`) : toast.error(__('Set an email first'))" />
+						<Button :tooltip="__('Make a Call')" :icon="LucidePhone" @click="doc.partner_mobile ? openUrl(`tel:${doc.partner_mobile}`) : toast.error(__('Set a mobile first'))" />
+						<Button :tooltip="__('Go to Website')" :icon="LucideLink" @click="doc.partner_website ? openUrl(doc.partner_website) : toast.error(__('Set a website first'))" />
 					</div>
 				</div>
 			</div>
@@ -80,6 +80,11 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Avatar, Breadcrumbs, Button, createResource, Dropdown, Tabs, Tooltip, toast } from 'frappe-ui'
+import LucideChevronDown from '~icons/lucide/chevron-down'
+import LucideChevronUp from '~icons/lucide/chevron-up'
+import LucideLink from '~icons/lucide/link'
+import LucideMail from '~icons/lucide/mail'
+import LucidePhone from '~icons/lucide/phone'
 import { ListView } from '@/revops/compat'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import Resizer from '@/components/Resizer.vue'
@@ -121,27 +126,26 @@ const breadcrumbs = computed(() => [
 	{ label: doc.value.partner_name || props.name, route: { name: 'Partners', params: { partner: props.name } } },
 ])
 
+// frappe-ui's Tabs selects by `value` and shows a label only beside `iconLeft`
+// (`icon` alone is an icon-only tab). Activities picks its view by matching
+// `value`, then reads `name`, so names stay CRM's.
 const ACTIVITY_TABS = [
-	{ name: 'Activity', label: __('Activity'), icon: ActivityIcon },
-	{ name: 'Emails', label: __('Emails'), icon: EmailIcon },
-	{ name: 'Comments', label: __('Comments'), icon: CommentIcon },
-	{ name: 'Calls', label: __('Calls'), icon: PhoneIcon },
-	{ name: 'Tasks', label: __('Tasks'), icon: TaskIcon },
-	{ name: 'Notes', label: __('Notes'), icon: NoteIcon },
-	{ name: 'WhatsApp', label: __('WhatsApp'), icon: WhatsAppIcon, condition: () => whatsappEnabled.value },
+	{ name: 'Activity', value: 'activity', label: __('Activity'), iconLeft: ActivityIcon },
+	{ name: 'Emails', value: 'emails', label: __('Emails'), iconLeft: EmailIcon },
+	{ name: 'Comments', value: 'comments', label: __('Comments'), iconLeft: CommentIcon },
+	{ name: 'Calls', value: 'calls', label: __('Calls'), iconLeft: PhoneIcon },
+	{ name: 'Tasks', value: 'tasks', label: __('Tasks'), iconLeft: TaskIcon },
+	{ name: 'Notes', value: 'notes', label: __('Notes'), iconLeft: NoteIcon },
+	{ name: 'WhatsApp', value: 'whatsapp', label: __('WhatsApp'), iconLeft: WhatsAppIcon, condition: () => whatsappEnabled.value },
 ]
 const RECORD_TABS = [
-	{ name: 'Deals', label: __('Deals'), icon: DealsIcon },
-	{ name: 'Leads', label: __('Leads'), icon: LeadsIcon },
+	{ name: 'Deals', value: 'deals', label: __('Deals'), iconLeft: DealsIcon },
+	{ name: 'Leads', value: 'leads', label: __('Leads'), iconLeft: LeadsIcon },
 ]
 // The partner's notes, tasks, calls and chats live on their partner lead.
 const activityTabs = computed(() => (doc.value.crm_lead ? ACTIVITY_TABS.filter((t) => !t.condition || t.condition()) : []))
 const tabs = computed(() => [...RECORD_TABS, ...activityTabs.value])
-const tabIndex = ref(0)
-const activityIndex = computed({
-	get: () => Math.max(tabIndex.value - RECORD_TABS.length, 0),
-	set: (value) => (tabIndex.value = value + RECORD_TABS.length),
-})
+const activeTab = ref('deals')
 const reloadActivities = ref(false)
 
 const LEAD_COLUMNS = [
