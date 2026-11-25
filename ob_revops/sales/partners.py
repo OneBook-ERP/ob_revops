@@ -176,10 +176,23 @@ def get_options():
 		"statuses": PARTNER_STATUSES,
 		"payout_bases": PAYOUT_BASES,
 		"sees_money": sees_money(),
+		# Sales Users can read partners but not make them; the page hides what they can't do.
+		"can_create": bool(frappe.has_permission(PARTNER, "create")),
 		"users": frappe.get_all(
 			"User", filters={"enabled": 1, "user_type": "System User"}, fields=["name", "full_name"], order_by="full_name asc", limit=500
 		),
 	}
+
+
+@frappe.whitelist()
+def can_create():
+	return bool(frappe.has_permission(PARTNER, "create"))
+
+
+def deal_before_insert(doc, method=None):
+	"""CRM Deal before_insert: a partner lead is never converted, whatever screen tries."""
+	if doc.get("lead") and frappe.db.get_value("CRM Lead", doc.lead, "custom_lead_type") == PARTNER_LEAD_TYPE:
+		frappe.throw(_("A partner lead isn't converted to a deal. Use Make partner instead."))
 
 
 def _counts(doctype, partners, aggregates):

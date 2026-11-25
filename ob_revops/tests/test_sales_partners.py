@@ -69,6 +69,31 @@ class TestPartners(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 
+	def test_a_sales_user_is_not_offered_partner_creation(self):
+		frappe.set_user(make_user("partner-viewer", "Sales User"))
+		try:
+			self.assertFalse(partners.get_options()["can_create"])
+			self.assertFalse(partners.can_create())
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_a_sales_manager_is_offered_partner_creation(self):
+		frappe.set_user(make_user("partner-manager", "Sales Manager"))
+		try:
+			self.assertTrue(partners.can_create())
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_a_partner_lead_is_never_converted_to_a_deal(self):
+		lead = make_lead(custom_lead_type="Partner")
+		with self.assertRaises(frappe.ValidationError):
+			make_deal(lead=lead.name)
+
+	def test_a_client_lead_still_converts_to_a_deal(self):
+		lead = make_lead(custom_lead_type="Client")
+		self.assertTrue(make_deal(lead=lead.name).name)
+
+
 class TestPartnerCommission(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")

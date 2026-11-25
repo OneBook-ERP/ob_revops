@@ -1,7 +1,8 @@
 """Call cadence on leads: count contact attempts, suggest Unresponsive past a limit.
 
-An attempt is an outgoing call log on the lead, a Call task marked Done, or one
-logged by hand. A Call task closed after its call was logged is that same attempt. Past the limit the lead is only *suggested* for Disqualified
+An attempt is an outgoing call log on the lead (CRM's own "Log a call", or
+telephony) or a Call task marked Done. A Call task closed after its call was
+logged is that same attempt. Past the limit the lead is only *suggested* for Disqualified
 (Unresponsive); a person decides.
 """
 
@@ -14,13 +15,6 @@ from ob_revops.sales.settings import setting
 from ob_revops.tasks.notify import notify
 
 OPEN_STAGES = ("New", "Attempting Contact")
-
-
-@frappe.whitelist(methods=["POST"])
-def log_attempt(lead):
-	frappe.get_doc("CRM Lead", lead).check_permission("write")
-	_count_attempt(lead)
-	return frappe.db.get_value("CRM Lead", lead, ["contact_attempts", "status"], as_dict=True)
 
 
 @frappe.whitelist(methods=["POST"])

@@ -187,10 +187,22 @@ const ACTIVITY_EDITS = [
 	},
 ]
 
+// A partner lead becomes a Sales Partner ("Make partner"), never a deal; the
+// server refuses it too (sales.partners.deal_before_insert).
+const LEAD_EDITS = [
+	{
+		name: 'lead: no Convert to Deal on a partner lead',
+		file: 'src/pages/Lead.vue',
+		find: `      <Tooltip\n        :disabled="!isLeadConversionDisabled"\n`,
+		replace: `      <Tooltip\n        v-if="doc.custom_lead_type !== 'Partner'"\n        :disabled="!isLeadConversionDisabled"\n`,
+	},
+]
+
 const EDITS = [
 	...PAGE_EDITS,
 	...TASK_EDITS,
 	...ACTIVITY_EDITS,
+	...LEAD_EDITS,
 	{
 		name: 'vite: build into ob_revops',
 		file: 'vite.config.js',

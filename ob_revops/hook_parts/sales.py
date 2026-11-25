@@ -4,6 +4,7 @@ doc_events = {
 	"CRM Call Log": {"after_insert": "ob_revops.sales.cadence.on_call_log"},
 	"CRM Task": {"on_update": "ob_revops.sales.cadence.on_task_update"},
 	"CRM Deal": {
+		"before_insert": "ob_revops.sales.partners.deal_before_insert",
 		"validate": ["ob_revops.sales.proposal.guard_stage", "ob_revops.sales.handoff.before_save"],
 		"on_update": "ob_revops.sales.handoff.after_save",
 	},

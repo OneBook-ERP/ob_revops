@@ -7,7 +7,7 @@
 			</template>
 			<template #right-header>
 				<TabButtons v-model="tab" :buttons="TABS.map((t) => ({ label: t, value: t }))" />
-				<Button variant="solid" :label="__('Create')" :iconLeft="LucidePlus" @click="newOpen = true" />
+				<Button v-if="canCreate" variant="solid" :label="__('Create')" :iconLeft="LucidePlus" @click="newOpen = true" />
 			</template>
 		</LayoutHeader>
 
@@ -58,7 +58,7 @@
 			<ListRows class="mx-3 sm:mx-5">
 				<ListRow v-for="row in leadRows" :key="row.name" v-slot="{ column, item }" :row="row">
 					<ListRowItem v-if="column.key === 'action'" :item="''" align="right">
-						<Button size="sm" :label="__('Make partner')" :loading="making === row.name" @click.stop.prevent="makePartner(row.name)" />
+						<Button v-if="canCreate" size="sm" :label="__('Make partner')" :loading="making === row.name" @click.stop.prevent="makePartner(row.name)" />
 					</ListRowItem>
 					<ListRowItem v-else :item="item" :align="column.align">
 						<template #prefix>
@@ -126,6 +126,8 @@ const search = ref('')
 const filters = reactive({ partner_category: '', partner_status: '', profession: '' })
 
 const options = useQuery('ob_revops.sales.partners.get_options', () => ({}))
+// Sales Users read partners; making one takes Sales Partner create (managers).
+const canCreate = computed(() => Boolean(options.data?.can_create))
 const partners = useQuery('ob_revops.sales.partners.get_partners', () => ({}))
 const partnerLeads = useQuery('ob_revops.sales.partners.get_partner_leads', () => ({}))
 

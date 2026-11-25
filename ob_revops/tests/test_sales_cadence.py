@@ -33,9 +33,9 @@ class TestCallCadence(IntegrationTestCase):
 		log_call(lead, call_type="Incoming")
 		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "contact_attempts"), 0)
 
-	def test_a_logged_attempt_moves_a_new_lead_to_attempting_contact(self):
+	def test_a_first_outgoing_call_moves_a_new_lead_to_attempting_contact(self):
 		lead = make_lead()
-		cadence.log_attempt(lead.name)
+		log_call(lead)
 		self.assertEqual(frappe.db.get_value("CRM Lead", lead.name, "status"), "Attempting Contact")
 
 	def test_a_done_call_task_counts_once(self):
@@ -75,7 +75,7 @@ class TestCallCadence(IntegrationTestCase):
 	def test_past_the_limit_unresponsive_is_suggested_not_applied(self):
 		lead = make_lead(status="Attempting Contact")
 		for _ in range(5):
-			cadence.log_attempt(lead.name)
+			log_call(lead)
 		lead.reload()
 		self.assertEqual(lead.status, "Attempting Contact")
 		self.assertTrue(cadence.suggests_unresponsive(lead))
@@ -84,7 +84,7 @@ class TestCallCadence(IntegrationTestCase):
 	def test_a_connected_lead_is_never_suggested(self):
 		lead = make_lead(status="Connected")
 		for _ in range(6):
-			cadence.log_attempt(lead.name)
+			log_call(lead)
 		lead.reload()
 		self.assertFalse(cadence.suggests_unresponsive(lead))
 

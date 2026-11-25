@@ -118,23 +118,18 @@ FORM_SCRIPTS = {
 	}
 }""",
 	"CRM Lead": """class CRMLead {
-	onLoad() {
+	async onLoad() {
 		if (this.doc.__newDocument) return
-		this.actions.push({ label: __('Log call attempt'), onClick: () => this.logAttempt() })
 		this.actions.push({ label: __('Copy demo booking link'), onClick: () => this.copyBookingLink() })
-		if (this.doc.custom_lead_type === 'Partner') {
+		// Only people who can create a Sales Partner see Make partner.
+		if (this.doc.custom_lead_type === 'Partner' && (await call('ob_revops.sales.partners.can_create'))) {
 			this.actions.push({ label: __('Make partner'), onClick: () => this.makePartner() })
 		}
 	}
 	makePartner() {
-		call('ob_revops.sales.partners.make_partner', { lead: this.doc.name }).then((partner) =>
-			router.push({ name: 'Partners', params: { partner } }),
-		)
-	}
-	logAttempt() {
-		call('ob_revops.sales.cadence.log_attempt', { lead: this.doc.name }).then((r) => {
-			toast.success(__('Attempt {0} logged', [r.contact_attempts]))
-		})
+		call('ob_revops.sales.partners.make_partner', { lead: this.doc.name })
+			.then((partner) => router.push({ name: 'Partners', params: { partner } }))
+			.catch((e) => toast.error(e.messages?.[0] || e.message || __('Could not make the partner')))
 	}
 	copyBookingLink() {
 		call('ob_revops.sales.booking.get_booking_link', { doctype: 'CRM Lead', name: this.doc.name })
@@ -145,11 +140,37 @@ FORM_SCRIPTS = {
 
 
 def after_migrate():
-	ensure_bridge_fields()
-	ensure_project_template()
-	ensure_side_panels()
-	ensure_partner_side_panel()
-	ensure_form_scripts()
+	"""Each step on its own. atom ended up with none of the later steps' records (the
+	lead and deal form scripts, the partner side panel) and no error to say why. A
+	failing step is rolled back, logged and named in the migrate output; the rest
+	still run."""
+	failed = []
+	steps = (
+		ensure_bridge_fields,
+		ensure_project_template,
+		ensure_side_panels,
+		ensure_partner_side_panel,
+		ensure_form_scripts,
+	)
+	for step in steps:
+		frappe.db.savepoint("ob_sales_setup")
+		try:
+			step()
+		except Exception:
+			_undo_step()
+			frappe.log_error(title=f"ob_revops sales setup: {step.__name__} failed")
+			failed.append(step.__name__)
+	if failed:
+		print(f"ob_revops sales setup: {', '.join(failed)} failed; see Error Log. Other steps ran.")
+	return failed
+
+
+def _undo_step():
+	# A step that committed has released the savepoint; there is nothing left to undo.
+	try:
+		frappe.db.rollback(save_point="ob_sales_setup")
+	except Exception:
+		pass
 
 
 def ensure_project_template():
