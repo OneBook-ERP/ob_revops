@@ -10,7 +10,10 @@ doc_events = {
 		"on_trash": "ob_revops.tasks.calendar.task_on_trash",
 	},
 	"Event": {"on_update": "ob_revops.tasks.calendar.event_on_update"},
-	"CRM Call Log": {"on_update": "ob_revops.tasks.outcomes.call_log_on_update"},
+	"CRM Call Log": {
+		# on_update runs on insert too: a call logged by hand arrives already ended.
+		"on_update": ["ob_revops.tasks.outcomes.call_log_on_update", "ob_revops.tasks.calls.call_log_on_update"],
+	},
 	"Task": {"before_insert": "ob_revops.tasks.marketing.task_before_insert"},
 	"OB Time Entry": {"before_insert": "ob_revops.api.my_day.block_before_insert"},
 }

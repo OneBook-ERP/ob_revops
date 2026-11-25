@@ -16,6 +16,8 @@ from ob_projects.api.boards import DONE_STATUSES
 from ob_projects.api.concurrency import retry_on_conflict
 
 CRM_DOCTYPES = ("CRM Lead", "CRM Deal", "CRM Task")
+# Blocks may also stand for a logged call (tasks.calls), booked for whoever was on it.
+BLOCK_DOCTYPES = (*CRM_DOCTYPES, "CRM Call Log")
 TASK_CLOSED = ("Done", "Canceled")
 # How long a card books when dropped, by group. Internal tasks use their size.
 MINUTES = {"crm_tasks": 30, "follow_ups": 30, "new_leads": 30, "closing_soon": 60, "internal_tasks": 60}
@@ -117,11 +119,11 @@ def _book_crm(doctype, name, from_time, to_time):
 
 
 def block_before_insert(doc, method=None):
-	"""A block booked on a CRM record, from either My Day: only the record's owner
-	books it, and it gets the record's title and the CRM activity type."""
+	"""A block booked on a CRM record, from either My Day or a logged call: only the
+	record's owner books it, and it gets the record's title and the CRM activity type."""
 	if not doc.get("reference_name"):
 		return
-	if doc.reference_doctype not in CRM_DOCTYPES or not is_mine(doc.reference_doctype, doc.reference_name, doc.user):
+	if doc.reference_doctype not in BLOCK_DOCTYPES or not is_mine(doc.reference_doctype, doc.reference_name, doc.user):
 		frappe.throw(_("You can only book your own leads, deals and tasks."), frappe.PermissionError)
 	doc.title = doc.title or record_title(doc.reference_doctype, doc.reference_name)
 	# ob_projects fills its own default; CRM time is logged as the CRM activity type.
@@ -295,7 +297,7 @@ def day_blocks(user, day):
 		for row in frappe.get_all(
 			"OB Time Entry",
 			filters={"name": ["in", [block.name for block in blocks] or [""]]},
-			fields=["name", "reference_doctype", "reference_name"],
+			fields=["name", "reference_doctype", "reference_name", "reference_url"],
 		)
 	}
 	for block in blocks:
@@ -303,7 +305,8 @@ def day_blocks(user, day):
 		block.reference_doctype = ref.get("reference_doctype")
 		block.reference_name = ref.get("reference_name")
 		if block.reference_name:
-			block.route = _route(block.reference_doctype, block.reference_name)
+			# A call's block opens the lead or deal it was about, stored when booked.
+			block.route = ref.get("reference_url") or _route(block.reference_doctype, block.reference_name)
 		elif block.task:
 			block.route = f"/ob-projects/?task={block.task}"
 		else:
@@ -312,6 +315,10 @@ def day_blocks(user, day):
 
 
 def is_mine(doctype, name, user):
+	if doctype == "CRM Call Log":
+		from ob_revops.tasks.calls import person
+
+		return person(frappe.get_doc(doctype, name)) == user
 	owner_field = {"CRM Lead": "lead_owner", "CRM Deal": "deal_owner", "CRM Task": "assigned_to"}.get(doctype)
 	return bool(owner_field) and frappe.db.get_value(doctype, name, owner_field) == user
 
