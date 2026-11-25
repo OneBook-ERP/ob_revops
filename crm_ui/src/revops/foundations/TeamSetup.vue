@@ -32,6 +32,7 @@
 							<th class="py-2 pr-4 font-normal">Employee</th>
 							<th class="py-2 pr-4 font-normal">Sales User</th>
 							<th class="py-2 pr-4 font-normal">Projects User</th>
+							<th class="py-2 pr-4 font-normal">Booking hours</th>
 							<th class="py-2 font-normal"><span class="sr-only">Actions</span></th>
 						</tr>
 					</thead>
@@ -59,6 +60,9 @@
 							</td>
 							<td class="py-2.5 pr-4"><Badge v-bind="mark(row.sales_user)" /></td>
 							<td class="py-2.5 pr-4"><Badge v-bind="mark(row.projects_user)" /></td>
+							<td class="py-2.5 pr-4">
+								<Button variant="ghost" label="Set hours" @click="openHours(row)" />
+							</td>
 							<td class="py-2.5 text-right">
 								<Badge v-if="row.ready" theme="green" label="Ready" />
 								<Button
@@ -74,14 +78,35 @@
 				</table>
 			</template>
 		</div>
+
+		<Dialog v-model:open="hoursOpen" :title="`Booking hours · ${hoursFor?.full_name || ''}`" size="lg">
+			<p class="mb-3 text-sm text-ink-gray-5">
+				When visitors can book this person. Leave every day off to use the site's booking hours. Holidays, leave, My Day and
+				Google Calendar still take time away.
+			</p>
+			<div class="flex flex-col gap-2">
+				<div v-for="day in week" :key="day.weekday" class="grid grid-cols-[6rem_1fr_1fr] items-center gap-3">
+					<FormControl type="checkbox" :label="day.weekday" v-model="day.on" />
+					<FormControl type="time" v-model="day.starts" :disabled="!day.on" :aria-label="`${day.weekday} from`" />
+					<FormControl type="time" v-model="day.ends" :disabled="!day.on" :aria-label="`${day.weekday} until`" />
+				</div>
+			</div>
+			<p v-if="hoursError" class="mt-3 text-sm text-ink-red-4" role="alert">{{ hoursError }}</p>
+			<template #actions>
+				<div class="flex justify-end gap-2">
+					<Button label="Cancel" @click="hoursOpen = false" />
+					<Button variant="solid" label="Save hours" :loading="savingHours" @click="saveHours" />
+				</div>
+			</template>
+		</Dialog>
 	</div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import { Badge, Button, toast } from 'frappe-ui'
+import { computed, reactive, ref } from 'vue'
+import { Badge, Button, Dialog, FormControl, toast } from 'frappe-ui'
 import PageHeader from '../components/PageHeader.vue'
-import { call } from '@/revops/api'
+import { call, get } from '@/revops/api'
 import { useQuery } from '@/revops/useQuery'
 
 const team = useQuery('ob_revops.foundations.team.get_team', () => ({}))
@@ -91,6 +116,39 @@ const fixing = ref(null)
 
 function mark(has) {
 	return has ? { theme: 'green', label: 'Yes' } : { theme: 'red', label: 'Missing' }
+}
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const hoursOpen = ref(false)
+const hoursFor = ref(null)
+const hoursError = ref('')
+const savingHours = ref(false)
+const week = reactive(WEEKDAYS.map((weekday) => ({ weekday, on: false, starts: '10:00', ends: '18:00' })))
+
+async function openHours(row) {
+	hoursFor.value = row
+	hoursError.value = ''
+	const saved = await get('ob_revops.foundations.team.get_host_hours', { user: row.user })
+	for (const day of week) {
+		const match = saved.days.find((d) => d.weekday === day.weekday)
+		Object.assign(day, { on: !!match, starts: (match?.starts || '10:00').slice(0, 5), ends: (match?.ends || '18:00').slice(0, 5) })
+	}
+	hoursOpen.value = true
+}
+
+async function saveHours() {
+	savingHours.value = true
+	hoursError.value = ''
+	try {
+		const days = week.filter((d) => d.on).map((d) => ({ weekday: d.weekday, starts: `${d.starts}:00`.slice(0, 8), ends: `${d.ends}:00`.slice(0, 8) }))
+		await call('ob_revops.foundations.team.save_host_hours', { user: hoursFor.value.user, days })
+		hoursOpen.value = false
+		toast.success(days.length ? 'Booking hours saved' : "Using the site's booking hours")
+	} catch (error) {
+		hoursError.value = error.message
+	} finally {
+		savingHours.value = false
+	}
 }
 
 async function fix(row) {

@@ -100,3 +100,36 @@ def _roles_of(users):
 
 def _assert_manager():
 	require_role(SALES_MANAGERS, _("Only Sales Managers and System Managers can manage the team."))
+
+
+HOURS = "Host Availability"
+
+
+@frappe.whitelist()
+def get_host_hours(user):
+	"""A host's weekly hours for booked meetings; empty means the site's booking hours."""
+	_assert_manager()
+	if not frappe.db.exists(HOURS, user):
+		return {"user": user, "uses_default": True, "days": []}
+	doc = frappe.get_doc(HOURS, user)
+	days = [{"weekday": row.weekday, "starts": row.starts, "ends": row.ends} for row in doc.days]
+	return {"user": user, "uses_default": not days, "days": days}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_host_hours(user, days):
+	_assert_manager()
+	days = frappe.parse_json(days) if isinstance(days, str) else list(days or [])
+	if not days:
+		# No hours of their own: back to the site's booking hours.
+		if frappe.db.exists(HOURS, user):
+			frappe.delete_doc(HOURS, user, ignore_permissions=True)
+		return get_host_hours(user)
+	for row in days:
+		if frappe.utils.get_time(row["ends"]) <= frappe.utils.get_time(row["starts"]):
+			frappe.throw(_("{0}: the hours have to end after they start.").format(row["weekday"]))
+	doc = frappe.get_doc(HOURS, user) if frappe.db.exists(HOURS, user) else frappe.new_doc(HOURS)
+	doc.user = user
+	doc.set("days", [{"weekday": row["weekday"], "starts": row["starts"], "ends": row["ends"]} for row in days])
+	doc.save(ignore_permissions=True)
+	return get_host_hours(user)
