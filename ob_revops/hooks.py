@@ -274,6 +274,12 @@ after_migrate = "ob_revops.setup.after_migrate"
 # ignore_translatable_strings_from = []
 
 
+# Public booking pages (sales.booking_page); /book/manage before the slug rule.
+website_route_rules = [
+	{"from_route": "/book/manage", "to_route": "book-manage"},
+	{"from_route": "/book/<slug>", "to_route": "book"},
+]
+
 # Each area of the app declares its hooks in ob_revops/hook_parts/<area>.py.
 from ob_revops.hook_parts import listed as _listed_hooks  # noqa: E402
 from ob_revops.hook_parts import merged as _merged_hooks  # noqa: E402

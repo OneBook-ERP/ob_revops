@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<title>{{ title }}</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="/assets/ob_revops/booking/booking.css">
+	<style>.ob-shell { grid-template-columns: 1fr; max-width: 560px; } .ob-brand { display: none; }</style>
+</head>
+<body>
+<div class="ob-shell" data-ob-booking="{{ config | e }}">
+	<aside class="ob-brand"></aside>
+	<main class="ob-card">
+		<span class="ob-logo">{% include "ob_revops/templates/includes/onebook_logo.html" %}Onebook</span>
+
+		<section data-step="loading"><div class="ob-skeleton"></div></section>
+
+		<section data-step="overview" hidden>
+			<h2 data-title></h2>
+			<div class="ob-summary" style="margin:14px 0">
+				<span data-when></span>
+				<span class="ob-muted">{{ _("With") }} <span data-host></span></span>
+			</div>
+			<div class="ob-actions">
+				<button type="button" class="ob-btn" data-action="reschedule">{{ _("Pick another time") }}</button>
+				<button type="button" class="ob-btn ob-danger" data-action="ask-cancel">{{ _("Cancel the meeting") }}</button>
+			</div>
+		</section>
+
+		<section data-step="pick" hidden>
+			<div data-pick>
+				<p class="ob-label">{{ _("Pick a new day") }}</p>
+				<div class="ob-days" data-days></div>
+				<p class="ob-label" style="margin-top:18px">{{ _("Pick a time") }}</p>
+				<div class="ob-times" data-times></div>
+				<label class="ob-tz" style="margin-top:14px">🌐 <select data-tz aria-label="{{ _('Time zone') }}"></select></label>
+			</div>
+			<p class="ob-muted" data-none hidden>{{ _("No other free times right now.") }}</p>
+			<p><button type="button" class="ob-link" data-action="overview">← {{ _("Back") }}</button></p>
+		</section>
+
+		<section data-step="confirm-move" hidden>
+			<div class="ob-picked"><span>{{ _("Move to") }} <b data-move-to></b></span></div>
+			<p class="ob-error" data-move-error hidden></p>
+			<div class="ob-actions" style="margin-top:14px">
+				<button type="button" class="ob-btn" data-action="move">{{ _("Confirm the new time") }}</button>
+				<button type="button" class="ob-btn ob-plain" data-action="reschedule">{{ _("Choose again") }}</button>
+			</div>
+		</section>
+
+		<section data-step="moved" hidden>
+			<div class="ob-done"><div class="ob-tick">✓</div><h2>{{ _("Moved") }}</h2><p class="ob-muted" data-moved-when></p><p class="ob-muted">{{ _("The new invite is on its way.") }}</p></div>
+		</section>
+
+		<section data-step="ask-cancel" hidden>
+			<label class="ob-field">{{ _("Anything we should know? (optional)") }}<textarea data-reason rows="3" maxlength="1000"></textarea></label>
+			<p class="ob-error" data-cancel-error hidden></p>
+			<div class="ob-actions" style="margin-top:14px">
+				<button type="button" class="ob-btn ob-danger" data-action="cancel">{{ _("Yes, cancel it") }}</button>
+				<button type="button" class="ob-btn ob-plain" data-action="overview">{{ _("Keep it") }}</button>
+			</div>
+		</section>
+
+		<section data-step="cancelled" hidden>
+			<div class="ob-done"><h2>{{ _("This meeting is cancelled") }}</h2><p class="ob-muted">{{ _("Whenever you're ready, book a new time from onebook.app.") }}</p></div>
+		</section>
+
+		<section data-step="over" hidden>
+			<p class="ob-muted">{{ _("This meeting has already happened.") }}</p>
+		</section>
+
+		<section data-step="error" hidden>
+			<p class="ob-error" data-load-error></p>
+		</section>
+	</main>
+</div>
+<script src="/assets/ob_revops/booking/booking.js"></script>
+</body>
+</html>
