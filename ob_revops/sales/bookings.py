@@ -10,7 +10,7 @@ reschedule and cancel go through here.
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, cint, get_datetime
+from frappe.utils import add_to_date, cint, get_datetime, now_datetime
 
 from ob_revops.marketing import touch as touch_rules
 from ob_revops.marketing.capture import create_inbound_lead
@@ -22,6 +22,7 @@ BOOKING = "Booking"
 TAKEN = "That time was just taken. Pick another one."
 LOCKED = "Reschedule from Demos so the visitor is told."
 OWNER_FIELD = {"CRM Lead": "lead_owner", "CRM Deal": "deal_owner"}
+CLOSED = ("Cancelled", "Held", "No-show")
 
 
 def book(meeting_type, start, visitor, touch=None, consent=0, answers=None, reference=None, time_zone=None):
@@ -78,6 +79,86 @@ def book(meeting_type, start, visitor, touch=None, consent=0, answers=None, refe
 		booking.db_set("crm_task", _task(booking, meeting))
 		place_blocks(booking)
 		_move_stage(*reference)
+	return booking
+
+
+def reschedule(name, start, by="host"):
+	"""Move a booking. `by="calendar"` is the host moving it in their own calendar
+	(or Google): their choice of time stands; anyone else gets a free slot."""
+	booking = frappe.get_doc(BOOKING, name)
+	if booking.status in CLOSED:
+		frappe.throw(_("This meeting is {0} and can't be moved.").format(_(booking.status).lower()))
+	start = get_datetime(start)
+	meeting = frappe.get_doc("Meeting Type", booking.meeting_type)
+	frappe.db.get_value("Meeting Type", meeting.name, "name", for_update=True)
+	# The booking's own blocks are its old time; take them off before asking who's free.
+	remove_blocks(booking)
+	host = booking.host if by == "calendar" else choose_host(meeting, start, existing_owner=booking.host)
+	if not host:
+		frappe.throw(_(TAKEN))
+	if host != booking.host:
+		for row in booking.attendees:
+			if row.role == "Host":
+				row.user = host
+		booking.host = host
+	booking.update(
+		{
+			"starts_on": start,
+			"ends_on": add_to_date(start, minutes=cint(meeting.minutes)),
+			"status": "Rescheduled",
+			"sent_24h": 0,
+			"sent_1h": 0,
+			"sent_15m": 0,
+			"sequence": cint(booking.sequence) + 1,
+		}
+	)
+	booking.save(ignore_permissions=True)
+	place_blocks(booking)
+	_update_task(booking, due_date=start, assigned_to=host)
+	_tell(booking, "rescheduled")
+	return booking
+
+
+def cancel(name, by="host", reason=None):
+	booking = frappe.get_doc(BOOKING, name)
+	if booking.status == "Cancelled":
+		return booking
+	booking.update({"status": "Cancelled", "cancel_reason": (reason or "").strip()[:1000] or None, "sequence": cint(booking.sequence) + 1})
+	booking.save(ignore_permissions=True)
+	remove_blocks(booking)
+	_update_task(booking, status="Canceled")
+	_tell(booking, "cancelled")
+	return booking
+
+
+def mark_outcome(name, outcome):
+	"""Held or No-show, once the meeting has started."""
+	if outcome not in ("Held", "No-show"):
+		frappe.throw(_("Held or No-show."))
+	booking = frappe.get_doc(BOOKING, name)
+	if get_datetime(booking.starts_on) > now_datetime():
+		frappe.throw(_("Mark how it went after the meeting."))
+	booking.db_set("status", outcome)
+	if outcome == "Held":
+		_update_task(booking, status="Done", outcome="Done")
+		_move_stage(booking.reference_doctype, booking.reference_name)
+	else:
+		# The time was reserved and spent; the task stays open for the follow-up.
+		_update_task(booking, outcome="No Answer")
+	return booking
+
+
+def add_person(name, user):
+	booking = frappe.get_doc(BOOKING, name)
+	if user in [row.user for row in booking.attendees]:
+		return booking
+	booking.append("attendees", {"user": user, "role": "Added"})
+	booking.save(ignore_permissions=True)
+	block_for = frappe._dict(booking.as_dict(), attendees=[booking.attendees[-1]])
+	place_blocks(block_for)
+	# Saving the task refreshes the invite (tasks.calendar).
+	_update_task(booking)
+	_tell(booking, "added", user)
 	return booking
 
 
@@ -142,6 +223,23 @@ def booked_tasks(user):
 		filters={"host": user, "status": ["not in", ("Cancelled",)], "crm_task": ["is", "set"]},
 		pluck="crm_task",
 	)
+
+
+def _update_task(booking, **values):
+	if not booking.crm_task:
+		return
+	task = frappe.get_doc("CRM Task", booking.crm_task)
+	task.update(values)
+	task.flags.booking = booking.name
+	task.flags.from_booking = True
+	task.save(ignore_permissions=True)
+
+
+def _tell(booking, kind, *args):
+	"""Emails and alerts for a booking event (sales.booking_mail)."""
+	from ob_revops.sales import booking_mail
+
+	booking_mail.send_changed(booking, kind, *args)
 
 
 def _person(visitor):

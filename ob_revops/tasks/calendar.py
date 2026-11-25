@@ -66,6 +66,14 @@ def event_on_update(doc, method=None):
 	_keep_meet_link(doc)
 	if doc.flags.from_crm_task:
 		return
+	booking = frappe.db.get_value("Booking", {"crm_task": doc.reference_docname, "status": ["in", ("Booked", "Rescheduled")]})
+	if booking:
+		# A booked meeting moved in the calendar: move the booking, so the visitor hears.
+		from ob_revops.sales.bookings import reschedule
+
+		if get_datetime(frappe.db.get_value("Booking", booking, "starts_on")) != get_datetime(doc.starts_on):
+			reschedule(booking, doc.starts_on, by="calendar")
+		return
 	due = frappe.db.get_value("CRM Task", doc.reference_docname, "due_date")
 	if due is not None and get_datetime(due) != get_datetime(doc.starts_on):
 		frappe.db.set_value("CRM Task", doc.reference_docname, "due_date", get_datetime(doc.starts_on))
