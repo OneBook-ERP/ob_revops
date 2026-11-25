@@ -79,6 +79,7 @@ def book(meeting_type, start, visitor, touch=None, consent=0, answers=None, refe
 		booking.db_set("crm_task", _task(booking, meeting))
 		place_blocks(booking)
 		_move_stage(*reference)
+		_tell(booking, "booked")
 	return booking
 
 

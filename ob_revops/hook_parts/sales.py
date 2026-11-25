@@ -20,6 +20,9 @@ doc_events = {
 	},
 }
 
-scheduler_events = {"daily": ["ob_revops.sales.after_sale.book_renewal_tasks"]}
+scheduler_events = {
+	"daily": ["ob_revops.sales.after_sale.book_renewal_tasks"],
+	"cron": {"*/5 * * * *": ["ob_revops.sales.booking_mail.send_due_reminders"]},
+}
 
 after_migrate = "ob_revops.sales.setup.after_migrate"
