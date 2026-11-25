@@ -151,6 +151,7 @@ def after_migrate():
 		ensure_side_panels,
 		ensure_partner_side_panel,
 		ensure_form_scripts,
+		ensure_meeting_type,
 	)
 	for step in steps:
 		frappe.db.savepoint("ob_sales_setup")
@@ -163,6 +164,36 @@ def after_migrate():
 	if failed:
 		print(f"ob_revops sales setup: {', '.join(failed)} failed; see Error Log. Other steps ran.")
 	return failed
+
+
+DEFAULT_MEETING_TYPE = "free-process-audit"
+
+
+def ensure_meeting_type():
+	"""The Calendly booking it replaces: a 30-minute Free Process Audit. Made once, with
+	no hosts, so the page says it isn't taking bookings until someone is chosen."""
+	if frappe.db.count("Meeting Type"):
+		return None
+	from ob_revops.sales.settings import setting
+
+	frappe.get_doc(
+		{
+			"doctype": "Meeting Type",
+			"title": "Free Process Audit",
+			"slug": DEFAULT_MEETING_TYPE,
+			"minutes": 30,
+			"buffer_minutes": 15,
+			"host_mode": "Round robin",
+			"min_notice_hours": setting("booking_min_notice_hours"),
+			"days_ahead": setting("booking_days_ahead"),
+			"offer": "Process Audit" if frappe.db.exists("Lead Offer", "Process Audit") else None,
+			"headline": "Your ERP, built and run by one team",
+			"pitch": "In 30 minutes we map how you run stock, billing and costing today, and show where ERPNext fixes them. Free, no slides.",
+			"bullets": "4–12 week go-live\n99.95% uptime hosting\nNo AMC, unlimited users",
+			"embed_domains": "https://onebook.app\nhttps://www.onebook.app",
+		}
+	).insert(ignore_permissions=True)
+	return DEFAULT_MEETING_TYPE
 
 
 def _undo_step():

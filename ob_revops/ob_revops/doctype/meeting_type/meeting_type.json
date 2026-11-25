@@ -1,0 +1,286 @@
+{
+ "actions": [],
+ "creation": "2026-11-25 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "slug",
+  "active",
+  "basics_col",
+  "minutes",
+  "buffer_minutes",
+  "offer",
+  "hosts_section",
+  "host_mode",
+  "hosts",
+  "also_invite",
+  "availability_section",
+  "min_notice_hours",
+  "days_ahead",
+  "availability_col",
+  "max_per_host_per_day",
+  "location_section",
+  "location",
+  "location_detail",
+  "questions_section",
+  "ask_staff_size",
+  "ask_current_system",
+  "ask_notes",
+  "page_section",
+  "headline",
+  "pitch",
+  "bullets",
+  "testimonial",
+  "reminders_section",
+  "remind_visitor_24h",
+  "remind_visitor_1h",
+  "remind_host_15m",
+  "embed_section",
+  "embed_domains"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "slug",
+   "fieldtype": "Data",
+   "label": "Slug",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "description": "The public address: /book/<slug>. Lowercase letters, digits and dashes."
+  },
+  {
+   "fieldname": "active",
+   "fieldtype": "Check",
+   "label": "Active",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "basics_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "minutes",
+   "fieldtype": "Int",
+   "label": "Length (minutes)",
+   "default": "30",
+   "reqd": 1
+  },
+  {
+   "fieldname": "buffer_minutes",
+   "fieldtype": "Int",
+   "label": "Buffer after (minutes)",
+   "default": "15"
+  },
+  {
+   "fieldname": "offer",
+   "fieldtype": "Link",
+   "label": "Offer",
+   "options": "Lead Offer",
+   "description": "The offer a booking records on the lead."
+  },
+  {
+   "fieldname": "hosts_section",
+   "fieldtype": "Section Break",
+   "label": "Hosts"
+  },
+  {
+   "fieldname": "host_mode",
+   "fieldtype": "Select",
+   "label": "Host mode",
+   "options": "One person\nGroup\nRound robin",
+   "default": "Round robin",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "hosts",
+   "fieldtype": "Table",
+   "label": "Hosts",
+   "options": "Meeting Type Host"
+  },
+  {
+   "fieldname": "also_invite",
+   "fieldtype": "Table",
+   "label": "Also invite",
+   "options": "Meeting Type Invite",
+   "description": "Added to every booking. Their calendars don't limit the times offered."
+  },
+  {
+   "fieldname": "availability_section",
+   "fieldtype": "Section Break",
+   "label": "Availability"
+  },
+  {
+   "fieldname": "min_notice_hours",
+   "fieldtype": "Int",
+   "label": "Minimum notice (hours)",
+   "default": "12"
+  },
+  {
+   "fieldname": "days_ahead",
+   "fieldtype": "Int",
+   "label": "Bookable days ahead",
+   "default": "14"
+  },
+  {
+   "fieldname": "availability_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "max_per_host_per_day",
+   "fieldtype": "Int",
+   "label": "Max per host per day",
+   "default": "4"
+  },
+  {
+   "fieldname": "location_section",
+   "fieldtype": "Section Break",
+   "label": "Location"
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Select",
+   "label": "Location",
+   "options": "Google Meet\nPhone\nOffice\nFixed link",
+   "default": "Google Meet"
+  },
+  {
+   "fieldname": "location_detail",
+   "fieldtype": "Data",
+   "label": "Location detail",
+   "description": "Office address or the fixed meeting link."
+  },
+  {
+   "fieldname": "questions_section",
+   "fieldtype": "Section Break",
+   "label": "Visitor questions"
+  },
+  {
+   "fieldname": "ask_staff_size",
+   "fieldtype": "Check",
+   "label": "Ask staff size",
+   "default": "1"
+  },
+  {
+   "fieldname": "ask_current_system",
+   "fieldtype": "Check",
+   "label": "Ask current system",
+   "default": "1"
+  },
+  {
+   "fieldname": "ask_notes",
+   "fieldtype": "Check",
+   "label": "Ask what to prepare",
+   "default": "1"
+  },
+  {
+   "fieldname": "page_section",
+   "fieldtype": "Section Break",
+   "label": "Page text"
+  },
+  {
+   "fieldname": "headline",
+   "fieldtype": "Data",
+   "label": "Headline"
+  },
+  {
+   "fieldname": "pitch",
+   "fieldtype": "Small Text",
+   "label": "Pitch"
+  },
+  {
+   "fieldname": "bullets",
+   "fieldtype": "Small Text",
+   "label": "Bullets",
+   "description": "One per line."
+  },
+  {
+   "fieldname": "testimonial",
+   "fieldtype": "Data",
+   "label": "Testimonial line"
+  },
+  {
+   "fieldname": "reminders_section",
+   "fieldtype": "Section Break",
+   "label": "Reminders"
+  },
+  {
+   "fieldname": "remind_visitor_24h",
+   "fieldtype": "Check",
+   "label": "Remind the visitor 24 h before",
+   "default": "1"
+  },
+  {
+   "fieldname": "remind_visitor_1h",
+   "fieldtype": "Check",
+   "label": "Remind the visitor 1 h before",
+   "default": "1"
+  },
+  {
+   "fieldname": "remind_host_15m",
+   "fieldtype": "Check",
+   "label": "Alert hosts 15 min before",
+   "default": "1"
+  },
+  {
+   "fieldname": "embed_section",
+   "fieldtype": "Section Break",
+   "label": "Embedding"
+  },
+  {
+   "fieldname": "embed_domains",
+   "fieldtype": "Small Text",
+   "label": "Allowed embedding sites",
+   "description": "One per line, e.g. https://onebook.app"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-25 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "OB RevOps",
+ "name": "Meeting Type",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:slug",
+ "naming_rule": "By fieldname",
+ "title_field": "title",
+ "track_changes": 1
+}

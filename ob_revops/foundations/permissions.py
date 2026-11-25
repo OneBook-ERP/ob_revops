@@ -37,6 +37,11 @@ SYNC_LOG_ACCESS = {"Marketing Manager": ("read", "report", "delete"), "Marketing
 # Partners are recruited and paid by sales; marketing works the referral side.
 PARTNER_ACCESS = {"Sales Manager": FULL, "Marketing Manager": EDIT, "Sales User": READ, "Marketing User": READ}
 
+# Sales managers set up what visitors can book; reps read it and work their own bookings.
+MEETING_TYPE_ACCESS = {"Sales Manager": FULL, "System Manager": FULL, "Sales User": READ, "Marketing User": READ}
+BOOKING_ACCESS = {"Sales Manager": FULL, "Sales User": EDIT}
+HOST_HOURS_ACCESS = {"Sales Manager": FULL, "System Manager": FULL, "Sales User": READ}
+
 DOCTYPE_ACCESS = {
 	"Lead Offer": MARKETING_ACCESS,
 	"UTM Campaign": MARKETING_ACCESS,
@@ -45,6 +50,9 @@ DOCTYPE_ACCESS = {
 	"RevOps Integration": INTEGRATION_ACCESS,
 	"RevOps Sync Log": SYNC_LOG_ACCESS,
 	"Sales Partner": PARTNER_ACCESS,
+	"Meeting Type": MEETING_TYPE_ACCESS,
+	"Booking": BOOKING_ACCESS,
+	"Host Availability": HOST_HOURS_ACCESS,
 }
 MARKETING_DOCTYPES = tuple(DOCTYPE_ACCESS)
 
