@@ -1,0 +1,66 @@
+name: Claude code review
+
+# Reviews every pull request with Claude, as inline comments plus one summary.
+# Needs the Claude GitHub App on this repo and one of the secrets
+# ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN (see .github/README.md).
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Drafts wait until ready; forks get no secrets.
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          track_progress: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request to ob_revops, a Frappe app layered on Frappe CRM,
+            ob_projects and ERPNext. Read CLAUDE.md first: it holds the decisions the
+            code must keep. Read the diff with `gh pr diff`, and the surrounding code
+            where a change depends on it.
+
+            Report only real problems, most severe first:
+            1. Correctness: wrong behaviour, unhandled cases, broken hooks or
+               doc_events, migrations or patches that are not idempotent.
+            2. Data safety: anything that changes or deletes existing CRM data
+               without a guard; patches that would run on live data unreviewed.
+            3. Permissions: whitelisted methods without permission checks,
+               ignore_permissions without a reason, money fields leaking past
+               permlevel 1 (deal value split, budgets, spend, commission).
+            4. Rules from CLAUDE.md: never edit apps/crm (CRM changes go through
+               custom fields, hooks or anchored edits in crm_ui/build.mjs, never a
+               copied CRM file); ob_projects must not depend on ob_revops; settings
+               on FCRM Settings; a lead that arrived on its own is never refused.
+            5. Tests: new behaviour without a test, or a test that cannot fail.
+            6. Performance: queries in loops, unbounded lists, N+1 lookups.
+
+            Skip style nits that ruff or prettier would catch, and do not praise.
+            Put each finding as an inline comment on the line it concerns, with the
+            concrete failure and a suggested fix. Finish with one short PR comment:
+            the findings by severity, or that you found none.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Grep,Glob"

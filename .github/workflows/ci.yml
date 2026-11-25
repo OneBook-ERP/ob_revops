@@ -1,0 +1,149 @@
+name: CI
+
+# Frappe's generated app CI, extended for what ob_revops runs on: Frappe and
+# ERPNext version-16, Frappe CRM main (what Press deploys), and the private
+# ob_projects app. `bench build` also builds the /crm override (crm_ui/build.mjs),
+# so a CRM change that moved one of our anchored edits fails here, not on Press.
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (changed files)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      # The repo predates its linter, so only what a PR touches is held to it.
+      # Same ruff version as .pre-commit-config.yaml.
+      - name: Ruff on changed Python files
+        run: |
+          pip install ruff==0.14.10
+          files=$(git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" -- '*.py')
+          if [ -z "$files" ]; then echo "No Python changes."; exit 0; fi
+          echo "$files"
+          ruff check $files
+          ruff format --check $files
+
+  tests:
+    name: Build and server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: --health-cmd="mariadb-admin ping" --health-interval=5s --health-timeout=2s --health-retries=3
+
+    steps:
+      - name: Clone
+        uses: actions/checkout@v6
+
+      - name: Check access to ob_projects
+        env:
+          OB_PROJECTS_TOKEN: ${{ secrets.OB_PROJECTS_TOKEN }}
+        run: |
+          if [ -z "$OB_PROJECTS_TOKEN" ]; then
+            echo "::error::Add the repo secret OB_PROJECTS_TOKEN (read access to OneBook-ERP/ob_projects). See .github/README.md."
+            exit 1
+          fi
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          check-latest: true
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Get yarn cache directory path
+        id: yarn-cache-dir-path
+        run: 'echo "dir=$(yarn cache dir)" >> $GITHUB_OUTPUT'
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.yarn-cache-dir-path.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
+      - name: Install MariaDB Client
+        run: |
+          sudo apt update
+          sudo apt-get install -y mariadb-client
+
+      - name: Setup bench
+        run: |
+          pip install frappe-bench
+          bench init --skip-redis-config-generation --skip-assets --frappe-branch version-16 --python "$(which python)" ~/frappe-bench
+
+      - name: Get apps
+        working-directory: /home/runner/frappe-bench
+        env:
+          OB_PROJECTS_TOKEN: ${{ secrets.OB_PROJECTS_TOKEN }}
+        run: |
+          bench get-app --skip-assets --branch version-16 erpnext
+          bench get-app --skip-assets --branch main crm
+          bench get-app --skip-assets --branch main "https://x-access-token:${OB_PROJECTS_TOKEN}@github.com/OneBook-ERP/ob_projects.git"
+          bench get-app --skip-assets ob_revops "$GITHUB_WORKSPACE"
+          bench setup requirements --dev
+
+      - name: Install site
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench new-site --db-root-password root --admin-password admin test_site
+          bench --site test_site install-app ob_revops
+        env:
+          CI: 'Yes'
+
+      - name: Build (CRM and the ob_revops /crm override)
+        working-directory: /home/runner/frappe-bench
+        run: bench build --app crm && bench build --app ob_revops
+
+      - name: Run tests
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench --site test_site set-config allow_tests true
+          bench --site test_site run-tests --app ob_revops
+        env:
+          TYPE: server
