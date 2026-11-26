@@ -107,7 +107,7 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 
 ### 2.5 Meetings and calls
 - 📋 Google Calendar sync for meetings and demos (two-way)
-- 📋 Book-a-demo link that creates the meeting and the CRM task
+- ✅ Demo booking replacing Calendly: meeting types, round robin hosts, branded public page and iframe, Meet link, emails and reminders, Demos page (`docs/BOOKING_WEBSITE.md`)
 - 📋 Meeting notes template (discovery questions) on the deal
 - 📋 Call logging: Exotel/Twilio (CRM supports both) or quick manual call log with outcome
 
@@ -136,7 +136,7 @@ calls, Google Ads, website offers, YouTube, referrals and partners.
 | Connected | Real conversation, need confirmed | ✅ stage · 📋 call outcome |
 | Qualified → Deal | ICP fit required; converts to a deal (= SQL) | ✅ rule · ✅ attribution copied to the deal |
 | Meeting to Book → Discovery Done | Discovery meeting, needs and current system | ✅ stages · 📋 discovery template · 📋 calendar |
-| Demo / Process Audit | Demo or on-site process audit | ✅ stage · 📋 demo booking link |
+| Demo / Process Audit | Demo or on-site process audit | ✅ stage · ✅ demo booking |
 | Proposal Sent | Implementation fee + hosting MRR + AMC | ✅ value split · 📋 ERPNext Quotation from the deal |
 | Negotiation → Ready to Close | Discount approval, contract | 📋 discount approval · 📋 contract / e-sign |
 | Won | Customer, project, hosting start | ✅ CRM → ERPNext Customer (built in, switched off) · 📋 auto-create the implementation project in ob_projects |

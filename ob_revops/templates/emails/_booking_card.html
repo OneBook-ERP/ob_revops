@@ -1,0 +1,14 @@
+<div style="font-family:Geist,Helvetica,Arial,sans-serif;color:#0a0a0a;max-width:520px">
+	<p style="font-weight:600;color:#1e3a8a;margin:0 0 18px">Onebook</p>
+	{% block body %}{% endblock %}
+	<table style="border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;margin:16px 0;width:100%">
+		<tr><td style="color:#6b7280;padding:3px 12px 3px 0">{{ _("What") }}</td><td>{{ meeting.title | e }}</td></tr>
+		<tr><td style="color:#6b7280;padding:3px 12px 3px 0">{{ _("When") }}</td><td>{{ when | e }}</td></tr>
+		<tr><td style="color:#6b7280;padding:3px 12px 3px 0">{{ _("With") }}</td><td>{{ host_name | e }}</td></tr>
+		{% if location %}<tr><td style="color:#6b7280;padding:3px 12px 3px 0">{{ _("Where") }}</td><td>{% if location.startswith("https://") %}<a href="{{ location | e }}">{{ location | e }}</a>{% else %}{{ location | e }}{% endif %}</td></tr>{% endif %}
+	</table>
+	{% block actions %}
+	<p><a href="{{ manage_url | e }}" style="color:#1d4ed8">{{ _("Reschedule or cancel") }}</a></p>
+	{% endblock %}
+	<p style="color:#6b7280;font-size:12px;margin-top:24px">{{ _("The invite is attached; add it to your calendar.") }}</p>
+</div>

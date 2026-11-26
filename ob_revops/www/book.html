@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{ title }}</title>
+	<meta name="description" content="{{ meeting.pitch or meeting.title }}">
+	<meta property="og:title" content="{{ meeting.title }} · Onebook">
+	<meta property="og:description" content="{{ meeting.pitch or '' }}">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="/assets/ob_revops/booking/booking.css">
+</head>
+<body>
+<div class="ob-shell" data-ob-booking="{{ config | e }}">
+	<aside class="ob-brand">
+		<span class="ob-logo">{% include "ob_revops/templates/includes/onebook_logo.html" %}Onebook</span>
+		<div class="ob-eyebrow">- Zero-failure implementation. Managed for you. -</div>
+		<h1>{{ meeting.headline or meeting.title }}</h1>
+		{% if meeting.pitch %}<p>{{ meeting.pitch }}</p>{% endif %}
+		{% if meeting.bullets %}
+		<ul class="ob-bullets">{% for line in meeting.bullets %}<li>{{ line }}</li>{% endfor %}</ul>
+		{% endif %}
+		{% if meeting.testimonial %}<div class="ob-quote">{{ meeting.testimonial }}</div>{% endif %}
+	</aside>
+
+	<main class="ob-card">
+		<div class="ob-card-head">
+			<div>
+				<h2>{{ meeting.title }}</h2>
+				<div class="ob-meta"><span>◷ {{ meeting.minutes }} min</span><span>▶ {{ meeting.location }}</span></div>
+			</div>
+			{% if meeting.hosts %}
+			<div class="ob-hosts">
+				<span class="ob-avatars">{% for name in meeting.hosts[:3] %}<span>{{ name[:1] }}</span>{% endfor %}</span>
+			</div>
+			{% endif %}
+		</div>
+		{% if meeting.hosts %}
+		<p class="ob-muted">{{ _("With") }} {{ meeting.hosts[:-1] | join(", ") }}{% if meeting.hosts | length > 1 %} {{ _("or") }} {% endif %}{{ meeting.hosts[-1] }}</p>
+		{% endif %}
+
+		<section data-step="loading">
+			<div class="ob-skeleton"></div><br><div class="ob-skeleton"></div>
+		</section>
+
+		<section data-step="pick" hidden>
+			<div data-pick>
+				<p class="ob-label">{{ _("Pick a day") }}</p>
+				<div class="ob-days" data-days></div>
+				<p class="ob-label" style="margin-top:18px">{{ _("Pick a time") }}</p>
+				<div class="ob-times" data-times></div>
+				<label class="ob-tz" style="margin-top:14px">🌐 <select data-tz aria-label="{{ _('Time zone') }}"></select></label>
+			</div>
+			<p class="ob-muted" data-none hidden>{{ _("No free times right now. Write to us at hello@onebook.app and we'll find one.") }}</p>
+		</section>
+
+		<section data-step="details" hidden>
+			<form class="ob-form" data-form novalidate>
+				<div class="ob-picked"><span data-picked></span><button type="button" class="ob-link" data-action="back">{{ _("Change") }}</button></div>
+				<div class="ob-row">
+					<label class="ob-field">{{ _("Your name") }}<input name="name" required maxlength="140" autocomplete="name"></label>
+					<label class="ob-field">{{ _("Work email") }}<input name="email" type="email" required maxlength="140" autocomplete="email"></label>
+				</div>
+				<div class="ob-row">
+					<label class="ob-field">{{ _("Mobile (WhatsApp)") }}<input name="mobile" type="tel" maxlength="40" autocomplete="tel"></label>
+					<label class="ob-field">{{ _("Company") }}<input name="company" maxlength="140" autocomplete="organization"></label>
+				</div>
+				{% if meeting.ask_staff_size or meeting.ask_current_system %}
+				<div class="ob-row">
+					{% if meeting.ask_staff_size %}
+					<label class="ob-field">{{ _("Team size") }}<select name="staff_size"><option value=""></option><option>1-10</option><option>11-50</option><option>51-200</option><option>201-500</option><option>500+</option></select></label>
+					{% endif %}
+					{% if meeting.ask_current_system %}
+					<label class="ob-field">{{ _("What do you use today?") }}<select name="current_system"><option value=""></option><option>Tally</option><option>Excel / Paper</option><option>Zoho</option><option>SAP Business One</option><option>Other ERP</option><option>None</option></select></label>
+					{% endif %}
+				</div>
+				{% endif %}
+				{% if meeting.ask_notes %}
+				<label class="ob-field">{{ _("Anything we should prepare? (optional)") }}<textarea name="notes" rows="3" maxlength="1000"></textarea></label>
+				{% endif %}
+				<label class="ob-hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+				<label class="ob-consent"><input type="checkbox" name="consent" value="1"><span>{{ consent_wording }}</span></label>
+				<p class="ob-error" data-form-error hidden></p>
+				<button class="ob-btn" type="submit">{{ _("Book my") }} {{ meeting.title | lower }}</button>
+			</form>
+		</section>
+
+		<section data-step="done" hidden>
+			<div class="ob-done">
+				<div class="ob-tick">✓</div>
+				<h2>{{ _("You're booked") }}</h2>
+				<p class="ob-muted" data-done-when></p>
+				<p class="ob-muted">{{ _("We've emailed the invite and the meeting link. You can reschedule or cancel from that email.") }}</p>
+				<div class="ob-actions" style="justify-content:center">
+					<a class="ob-btn ob-plain" data-google target="_blank" rel="noopener">{{ _("Add to Google Calendar") }}</a>
+					<button type="button" class="ob-btn ob-plain" data-ics>{{ _("Download invite (.ics)") }}</button>
+				</div>
+			</div>
+		</section>
+
+		<section data-step="closed" hidden>
+			<p class="ob-muted">{{ _("We aren't taking bookings for this right now. Write to us at hello@onebook.app.") }}</p>
+		</section>
+
+		<section data-step="error" hidden>
+			<p class="ob-error" data-load-error></p>
+			<button type="button" class="ob-btn ob-plain" data-action="retry">{{ _("Try again") }}</button>
+		</section>
+	</main>
+</div>
+<script src="/assets/ob_revops/booking/booking.js"></script>
+</body>
+</html>

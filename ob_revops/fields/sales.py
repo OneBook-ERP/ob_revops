@@ -198,6 +198,12 @@ def _settings_fields():
 		{"fieldname": "booking_slot_minutes", "fieldtype": "Int", "label": "Demo length (minutes)", "default": "45"},
 		{"fieldname": "booking_days_ahead", "fieldtype": "Int", "label": "Bookable days ahead", "default": "14"},
 		{"fieldname": "booking_min_notice_hours", "fieldtype": "Int", "label": "Minimum notice (hours)", "default": "12"},
+		{
+			"fieldname": "booking_public_base_url",
+			"fieldtype": "Data",
+			"label": "Public booking address",
+			"description": "Where visitors see the booking pages, e.g. https://onebook.app (the website passes /book/* through). Empty: this site's own address.",
+		},
 	]
 
 

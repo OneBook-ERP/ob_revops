@@ -1,0 +1,133 @@
+/* Onebook booking pages: the onebook.app look (Geist, black on white, blue gradient). */
+:root {
+	--ink: #0a0a0a;
+	--ink-2: #374151;
+	--muted: #6b7280;
+	--line: #e5e7eb;
+	--soft: #f5f5f5;
+	--blue: #1d4ed8;
+	--blue-2: #3b6cf6;
+	--blue-soft: #eff4ff;
+	--dark: #0a0a0a;
+	--danger: #b42318;
+	--radius: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+	font-family: Geist, "General Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+	color: var(--ink);
+	background: var(--soft);
+	-webkit-font-smoothing: antialiased;
+	font-size: 15px;
+	line-height: 1.5;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--blue); }
+[hidden] { display: none !important; }
+
+.ob-shell {
+	/* The 16px gutter is outside the card, so the shadow hugs the panels. */
+	width: min(1040px, calc(100% - 32px));
+	margin: 40px auto;
+	display: grid;
+	grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+	border-radius: var(--radius);
+	overflow: hidden;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+.ob-brand {
+	background: var(--dark);
+	color: #ededed;
+	padding: 36px 34px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-height: 560px;
+}
+.ob-logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 18px; color: #fff; text-decoration: none; }
+.ob-logo svg { width: 26px; height: 26px; }
+.ob-card .ob-logo { color: #1e3a8a; font-size: 16px; }
+.ob-eyebrow { font-size: 12px; letter-spacing: 0.08em; color: #9ca3af; text-transform: uppercase; margin-top: 18px; }
+.ob-brand h1 { font-size: 30px; line-height: 1.15; margin: 0; color: #fff; font-weight: 600; letter-spacing: -0.01em; }
+.ob-brand p { margin: 0; color: #d4d4d4; }
+.ob-bullets { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 8px; color: #d4d4d4; font-size: 14px; }
+.ob-bullets li::before { content: "✓"; color: #93b4ff; margin-right: 10px; font-weight: 600; }
+.ob-quote { margin-top: auto; border-top: 1px solid #262626; padding-top: 14px; color: #9ca3af; font-size: 13px; }
+
+.ob-card { background: #fff; padding: 30px 32px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ob-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ob-card h2 { font-size: 20px; margin: 0; font-weight: 600; }
+.ob-meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; }
+.ob-hosts { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.ob-avatars { display: inline-flex; }
+.ob-avatars span {
+	width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; margin-left: -7px;
+	display: grid; place-items: center; font-size: 11px; font-weight: 600; color: #fff; background: var(--blue);
+}
+.ob-avatars span:first-child { margin-left: 0; }
+.ob-avatars span:nth-child(2) { background: #0f172a; }
+.ob-avatars span:nth-child(3) { background: #64748b; }
+
+.ob-label { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+.ob-days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.ob-chip {
+	border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 0; text-align: center;
+	cursor: pointer; font-weight: 500; transition: border-color 0.12s, background 0.12s;
+}
+.ob-chip:hover { border-color: #9db5f8; }
+.ob-chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ob-chip.on { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+.ob-day { flex: 0 0 64px; line-height: 1.25; font-size: 13px; }
+.ob-day small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; text-transform: uppercase; }
+.ob-day.on small { color: var(--blue); }
+.ob-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.ob-times .ob-chip { padding: 9px 0; }
+.ob-tz { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.ob-tz select { border: 0; background: none; color: var(--ink-2); max-width: 260px; cursor: pointer; }
+
+.ob-form { display: grid; gap: 12px; }
+.ob-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ob-field { display: grid; gap: 5px; font-size: 13px; font-weight: 500; }
+.ob-field input, .ob-field select, .ob-field textarea {
+	border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fff; font-weight: 400; font-size: 15px;
+}
+.ob-field input:focus, .ob-field select:focus, .ob-field textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12); }
+.ob-consent { display: flex; gap: 10px; font-size: 12px; color: var(--muted); align-items: flex-start; }
+.ob-consent input { margin-top: 3px; }
+.ob-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.ob-picked { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--blue-soft); border-radius: 10px; padding: 10px 14px; font-weight: 500; }
+.ob-link { background: none; border: 0; color: var(--blue); cursor: pointer; padding: 0; font-weight: 500; }
+
+.ob-btn {
+	border: 0; border-radius: 8px; padding: 12px 16px; color: #fff; font-weight: 600; cursor: pointer;
+	background: linear-gradient(180deg, var(--blue-2), var(--blue));
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 16px rgba(29, 78, 216, 0.25);
+}
+.ob-btn:disabled { opacity: 0.6; cursor: default; }
+.ob-btn.ob-plain { background: #fff; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+.ob-btn.ob-danger { background: #fff; color: var(--danger); border: 1px solid #f4c7c3; box-shadow: none; }
+.ob-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.ob-error { color: var(--danger); font-size: 13px; margin: 0; }
+.ob-muted { color: var(--muted); font-size: 13px; margin: 0; }
+.ob-done { text-align: center; display: grid; gap: 10px; justify-items: center; padding: 18px 0; }
+.ob-done .ob-tick { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue); font-size: 24px; }
+.ob-done h2 { font-size: 22px; }
+.ob-summary { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; text-align: left; width: 100%; display: grid; gap: 4px; font-size: 14px; }
+.ob-skeleton { height: 38px; border-radius: 8px; background: linear-gradient(90deg, #f3f4f6, #e5e7eb, #f3f4f6); background-size: 200% 100%; animation: ob-pulse 1.2s infinite; }
+@keyframes ob-pulse { to { background-position: -200% 0; } }
+
+/* Inside the website's iframe (or ?embed=1): just the booking card. */
+body.ob-embed { background: transparent; }
+body.ob-embed .ob-shell { width: 100%; margin: 0; padding: 0; grid-template-columns: 1fr; box-shadow: none; max-width: none; border: 1px solid var(--line); }
+body.ob-embed .ob-brand { display: none; }
+body.ob-embed .ob-card { padding: 24px; }
+
+@media (max-width: 820px) {
+	.ob-shell { width: 100%; grid-template-columns: 1fr; margin: 0; padding: 0; border-radius: 0; box-shadow: none; }
+	.ob-brand { min-height: 0; padding: 28px 20px; }
+	.ob-brand h1 { font-size: 24px; }
+	.ob-quote { display: none; }
+	.ob-card { padding: 24px 16px; }
+	.ob-row { grid-template-columns: 1fr; }
+}

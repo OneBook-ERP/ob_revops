@@ -1,0 +1,13 @@
+{% extends "ob_revops/templates/emails/_booking_card.html" %}
+{% block body %}
+{% if kind == "cancelled" %}
+<p style="font-size:18px;font-weight:600;margin:0 0 6px">{{ _("Your meeting is cancelled") }}</p>
+<p style="margin:0;color:#374151">{{ _("Whenever you're ready, pick a new time.") }}</p>
+{% else %}
+<p style="font-size:18px;font-weight:600;margin:0 0 6px">{{ _("Your meeting has moved") }}</p>
+<p style="margin:0;color:#374151">{{ _("Here is the new time.") }}</p>
+{% endif %}
+{% endblock %}
+{% block actions %}
+{% if kind == "cancelled" %}<p><a href="{{ book_again_url }}" style="color:#1d4ed8">{{ _("Book a new time") }}</a></p>{% else %}{{ super() }}{% endif %}
+{% endblock %}

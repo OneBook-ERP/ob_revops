@@ -1,0 +1,14 @@
+{
+  "label": "Meeting Types",
+  "icon": "calendar-cog",
+  "route": "Meeting Types",
+  "path": "/meeting-types",
+  "component": "sales/MeetingTypes.vue",
+  "order": 72,
+  "sidebar": false,
+  "settings": true,
+  "roles": [
+    "System Manager",
+    "Sales Manager"
+  ]
+}

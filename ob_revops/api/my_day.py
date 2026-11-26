@@ -17,7 +17,7 @@ from ob_projects.api.concurrency import retry_on_conflict
 
 CRM_DOCTYPES = ("CRM Lead", "CRM Deal", "CRM Task")
 # Blocks may also stand for a logged call (tasks.calls), booked for whoever was on it.
-BLOCK_DOCTYPES = (*CRM_DOCTYPES, "CRM Call Log")
+BLOCK_DOCTYPES = (*CRM_DOCTYPES, "CRM Call Log", "Booking")
 TASK_CLOSED = ("Done", "Canceled")
 # How long a card books when dropped, by group. Internal tasks use their size.
 MINUTES = {"crm_tasks": 30, "follow_ups": 30, "new_leads": 30, "closing_soon": 60, "internal_tasks": 60}
@@ -142,6 +142,10 @@ def complete_crm_task(name):
 
 
 def crm_tasks(user, booked=frozenset()):
+	from ob_revops.sales.bookings import booked_tasks
+
+	# A booked demo is already on the day as its booking's block.
+	booked = {*booked, *(("CRM Task", name) for name in booked_tasks(user))}
 	open_mine = _unbooked({"assigned_to": user, "status": ["not in", TASK_CLOSED]}, booked, "CRM Task")
 	fields = ["name", "title", "due_date", "reference_doctype", "reference_docname"]
 	# Soonest due first, in SQL, so the limit never drops the overdue ones;
@@ -315,6 +319,10 @@ def day_blocks(user, day):
 
 
 def is_mine(doctype, name, user):
+	if doctype == "Booking":
+		from ob_revops.sales.bookings import is_attendee
+
+		return is_attendee(name, user)
 	if doctype == "CRM Call Log":
 		from ob_revops.tasks.calls import person
 
@@ -327,6 +335,10 @@ def record_title(doctype, name):
 	"""A name a person recognises, falling back as far as the record allows."""
 	if doctype == "CRM Task":
 		return frappe.db.get_value("CRM Task", name, "title") or name
+	if doctype == "Booking":
+		from ob_revops.sales.bookings import record_title as booking_title
+
+		return booking_title(name)
 	return _titles([(doctype, name)]).get((doctype, name)) or name
 
 

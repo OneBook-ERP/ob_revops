@@ -131,6 +131,19 @@ and onechat already do; ob_revops adds only the RevOps layer on top:
   and offer onto the lead, raises CRM's "prospect replied" event for WhatsApp, and
   on a win links the deal's chats to our customer so onechat's own win hand-off
   doesn't make a second, Individual customer. The win hand-off is ob_revops'.
+- Demo booking (decided 2026-11-25, replaces Calendly): **Meeting Type** (settings
+  pane in CRM Settings → RevOps; host mode One person / Group / Round robin, hosts,
+  also-invite, notice, cap, location, page text) and **Booking** own the scheduling.
+  A booking makes the lead through `create_inbound_lead`, a Demo CRM Task, a My Day
+  block per attendee (owned by them, moved only through the booking:
+  `bookings.guard_block`) and the calendar Event with a Meet link. Availability is
+  live: host hours (Team Setup, `Host Availability`) minus holidays, HRMS leave,
+  submitted days, My Day and Google-synced events. The lead's owner presents when
+  they host the type and are free; round robin is fewest meetings in 30 days.
+  Public pages `/book/<slug>` and `/book/manage` (design C, compact in an iframe)
+  are shown at `onebook.app/book` through the website's rewrite
+  (`docs/BOOKING_WEBSITE.md`); the Demos sidebar page lists every booking.
+  Design: `docs/superpowers/specs/2026-11-25-demo-booking-design.md`.
 - Partners (decided 2026-10-18): recruited as CRM Leads of type Partner
   (`custom_lead_type`, atom's own field; made by ob_revops only where missing),
   never converted to deals. A signed partner is ERPNext's **Sales Partner** with

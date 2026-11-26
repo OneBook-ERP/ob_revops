@@ -1,0 +1,6 @@
+{% extends "ob_revops/templates/emails/_booking_card.html" %}
+{% block body %}
+<p style="font-size:18px;font-weight:600;margin:0 0 6px">{{ _("We missed you") }}</p>
+<p style="margin:0;color:#374151">{{ _("No problem. Pick a time that suits you better and we'll be there.") }}</p>
+{% endblock %}
+{% block actions %}<p><a href="{{ manage_url }}" style="color:#1d4ed8">{{ _("Pick a new time") }}</a></p>{% endblock %}
