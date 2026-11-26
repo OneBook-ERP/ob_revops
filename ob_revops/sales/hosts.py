@@ -21,7 +21,7 @@ FAIRNESS_DAYS = 30
 def choose_host(meeting_type, start, existing_owner=None):
 	meeting_type = meeting_type if not isinstance(meeting_type, str) else frappe.get_doc("Meeting Type", meeting_type)
 	start = get_datetime(start)
-	hosts = [row.user for row in meeting_type.hosts]
+	hosts = meeting_type.active_hosts()
 	free = [user for user in hosts if start in free_slots(meeting_type, user, start.date())]
 	if not free:
 		return None

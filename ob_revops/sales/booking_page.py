@@ -6,10 +6,14 @@ except first names of the hosts. Slots travel as UTC ISO strings; the page shows
 them in the visitor's own time zone. Rate-limited per IP like the old booking page.
 """
 
+from zoneinfo import available_timezones
+
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint
+from frappe.utils import cint, get_datetime, now_datetime
+
+from ob_projects.api.concurrency import retry_on_conflict
 
 from ob_revops.sales import bookings
 from ob_revops.sales.availability import days_with_slots, from_utc_iso, slots_for_type, to_utc_iso
@@ -52,6 +56,7 @@ def get_page(slug, k=None):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
+@retry_on_conflict
 def book(slug, start, name, email, mobile=None, company=None, consent=0, time_zone=None, answers=None, touch=None, k=None, website=None):
 	if (website or "").strip():
 		# The honeypot: a person never fills it. Answer like a success, make nothing.
@@ -66,7 +71,7 @@ def book(slug, start, name, email, mobile=None, company=None, consent=0, time_zo
 		consent=cint(consent),
 		answers=_answers(meeting, frappe.parse_json(answers) if isinstance(answers, str) else answers),
 		reference=(record.doctype, record.name) if record else None,
-		time_zone=(time_zone or "").strip()[:64] or None,
+		time_zone=_time_zone(time_zone),
 	)
 	return {"booking": booking.manage_token, "start": to_utc_iso(booking.starts_on), "meet_link": booking.meet_link}
 
@@ -75,8 +80,16 @@ def book(slug, start, name, email, mobile=None, company=None, consent=0, time_zo
 @rate_limit(limit=120, seconds=60 * 60)
 def get_manage(t):
 	booking = _by_token(t)
+	# The booking's own type, even if it was renamed or switched off since: the
+	# visitor can always see and cancel their meeting.
 	meeting = frappe.get_doc("Meeting Type", booking.meeting_type)
-	page = get_page(meeting.name) if booking.status in bookings_live() else {"days": []}
+	days = []
+	if booking.status in bookings_live() and meeting.is_open():
+		days = [
+			{"date": str(day), "slots": [to_utc_iso(start) for start in slots_for_type(meeting, day)]}
+			for day in days_with_slots(meeting)
+		]
+	page = {"days": days}
 	return {
 		"status": booking.status,
 		"start": to_utc_iso(booking.starts_on),
@@ -92,15 +105,17 @@ def get_manage(t):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
+@retry_on_conflict
 def reschedule(t, start):
-	booking = bookings.reschedule(_by_token(t).name, from_utc_iso(start), by="visitor")
+	booking = bookings.reschedule(_not_started(_by_token(t)).name, from_utc_iso(start), by="visitor")
 	return {"start": to_utc_iso(booking.starts_on)}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
+@retry_on_conflict
 def cancel(t, reason=None):
-	bookings.cancel(_by_token(t).name, by="visitor", reason=reason)
+	bookings.cancel(_not_started(_by_token(t)).name, by="visitor", reason=reason)
 	return {"status": "Cancelled"}
 
 
@@ -129,6 +144,18 @@ def _by_token(token):
 	if not name or len(token or "") < 32:
 		raise frappe.DoesNotExistError(_("This link isn't valid any more."))
 	return frappe.get_doc("Booking", name)
+
+
+def _not_started(booking):
+	"""Once the meeting has begun, changes go through the host, not the visitor's link."""
+	if get_datetime(booking.starts_on) <= now_datetime():
+		frappe.throw(_("This meeting has already started. Reply to our email to change it."))
+	return booking
+
+
+def _time_zone(value):
+	value = (value or "").strip()[:64]
+	return value if value in available_timezones() else None
 
 
 def _record(key):

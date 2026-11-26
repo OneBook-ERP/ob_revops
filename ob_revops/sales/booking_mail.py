@@ -182,7 +182,8 @@ def _title(booking, for_visitor=False):
 def _location(booking):
 	meeting = frappe.get_cached_doc("Meeting Type", booking.meeting_type)
 	if meeting.location == "Google Meet":
-		return booking.meet_link or _("Google Meet (link to follow)")
+		# Google makes the link when the host's calendar syncs; a fixed room can stand in.
+		return booking.meet_link or meeting.location_detail or _("Google Meet (link to follow)")
 	if meeting.location == "Phone":
 		return _("We'll call you on {0}").format(booking.visitor_mobile) if booking.visitor_mobile else _("Phone call")
 	return meeting.location_detail

@@ -101,9 +101,9 @@ def slots_for_type(meeting_type, day):
 	if not meeting_type.is_open():
 		return {}
 	slots = {}
-	for row in meeting_type.hosts:
-		for start in free_slots(meeting_type, row.user, day):
-			slots.setdefault(start, []).append(row.user)
+	for user in meeting_type.active_hosts():
+		for start in free_slots(meeting_type, user, day):
+			slots.setdefault(start, []).append(user)
 	return dict(sorted(slots.items()))
 
 

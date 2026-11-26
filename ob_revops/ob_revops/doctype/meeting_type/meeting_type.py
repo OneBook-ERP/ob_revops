@@ -22,4 +22,10 @@ class MeetingType(Document):
 
 	def is_open(self):
 		"""Taking bookings: switched on and someone to host them."""
-		return bool(self.active) and bool(self.hosts)
+		return bool(self.active) and bool(self.active_hosts())
+
+	def active_hosts(self):
+		"""Hosts in list order, without anyone whose account is disabled (they left)."""
+		users = [row.user for row in self.hosts]
+		enabled = set(frappe.get_all("User", filters={"name": ["in", users or [""]], "enabled": 1}, pluck="name"))
+		return [user for user in users if user in enabled]

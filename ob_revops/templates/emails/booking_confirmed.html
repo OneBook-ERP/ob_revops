@@ -1,5 +1,5 @@
 {% extends "ob_revops/templates/emails/_booking_card.html" %}
 {% block body %}
-<p style="font-size:18px;font-weight:600;margin:0 0 6px">{{ _("You're booked, {0}").format(booking.visitor_name.split(" ")[0] if booking.visitor_name else "") }}</p>
+<p style="font-size:18px;font-weight:600;margin:0 0 6px">{{ _("You're booked, {0}").format(booking.visitor_name.split(" ")[0] if booking.visitor_name else "") | e }}</p>
 <p style="margin:0;color:#374151">{{ _("Looking forward to it. Bring a sample stock report or invoice if you have one handy.") }}</p>
 {% endblock %}

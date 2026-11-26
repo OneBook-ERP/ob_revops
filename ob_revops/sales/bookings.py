@@ -8,6 +8,8 @@ can't be dragged or deleted on My Day, because the visitor would never hear of i
 reschedule and cancel go through here.
 """
 
+from datetime import timedelta
+
 import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, get_datetime, now_datetime
@@ -28,31 +30,34 @@ CLOSED = ("Cancelled", "Held", "No-show")
 def book(meeting_type, start, visitor, touch=None, consent=0, answers=None, reference=None, time_zone=None):
 	"""Book `start` (site time) for this visitor; returns the Booking."""
 	start = get_datetime(start)
-	# One booking per type at a time: the slot is re-checked under this lock.
-	frappe.db.get_value("Meeting Type", meeting_type, "name", for_update=True)
 	meeting = frappe.get_doc("Meeting Type", meeting_type)
 	if not meeting.is_open():
 		frappe.throw(_("This meeting isn't taking bookings right now."))
 	person = _person(visitor)
 	touch = touch_rules.clean_touch(touch or {})
+	answers = answers or {}
 
-	reference = tuple(reference) if reference else _existing_record(person)
-	owner = frappe.db.get_value(reference[0], reference[1], OWNER_FIELD[reference[0]]) if reference else None
+	known = tuple(reference) if reference else _existing_record(person)
+	owner = frappe.db.get_value(known[0], known[1], OWNER_FIELD[known[0]]) if known else None
 	host = choose_host(meeting, start, existing_owner=owner)
 	if not host:
 		frappe.throw(_(TAKEN))
+	end = add_to_date(start, minutes=cint(meeting.minutes))
+	claim(host, start, add_to_date(end, minutes=cint(meeting.buffer_minutes)))
 
 	with as_system():
 		if not reference:
+			# Every booking enters like a website lead: a new person becomes a lead,
+			# a known one gets the "came back through" note.
 			lead = create_inbound_lead(
 				person,
 				last_touch=touch,
 				first_touch=touch,
 				offer=meeting.offer or None,
 				consent=(cint(consent), frappe.db.get_single_value("FCRM Settings", "consent_wording")),
-				message=(answers or {}).get("notes"),
-			)
-			reference = ("CRM Lead", lead["lead"])
+				message=answers.get("notes"),
+			)["lead"]
+			reference = _record_for_lead(lead)
 		if not frappe.db.get_value(reference[0], reference[1], OWNER_FIELD[reference[0]]):
 			frappe.db.set_value(reference[0], reference[1], OWNER_FIELD[reference[0]], host)
 
@@ -61,26 +66,44 @@ def book(meeting_type, start, visitor, touch=None, consent=0, answers=None, refe
 				"doctype": BOOKING,
 				"meeting_type": meeting.name,
 				"starts_on": start,
-				"ends_on": add_to_date(start, minutes=cint(meeting.minutes)),
+				"ends_on": end,
 				"host": host,
 				"attendees": _attendees(meeting, host),
-				"visitor_name": visitor.get("name"),
+				"visitor_name": " ".join(filter(None, (person.get("first_name"), person.get("last_name")))),
 				"visitor_email": person.get("email"),
 				"visitor_mobile": person.get("mobile_no"),
 				"visitor_company": person.get("organization"),
 				"visitor_time_zone": time_zone,
-				"answers": frappe.as_json(answers or {}),
+				"answers": frappe.as_json(answers),
 				"consent": cint(consent),
 				"touch": frappe.as_json(touch),
 				"reference_doctype": reference[0],
 				"reference_name": reference[1],
 			}
-		).insert(ignore_permissions=True)
-		booking.db_set("crm_task", _task(booking, meeting))
+		)
+		_skip_passed_reminders(booking)
+		booking.insert(ignore_permissions=True)
+		booking.db_set("crm_task", _task(booking, meeting, answers))
+		booking.db_set("meet_link", _meet_link(booking))
 		place_blocks(booking)
 		_move_stage(*reference)
 		_tell(booking, "booked")
 	return booking
+
+
+def claim(host, start, end):
+	"""Take the host's time under a lock that a second visitor waits on, then check it
+	with a locking read. Plain reads see this transaction's snapshot, which may be
+	older than the booking that just took the slot; a locking read sees what is
+	committed now (or fails with a conflict that the endpoint retries)."""
+	frappe.db.sql("select name from `tabUser` where name = %s for update", host)
+	clash = frappe.db.sql(
+		"""select name from `tabOB Time Entry`
+		where user = %s and from_time < %s and to_time > %s limit 1 for update""",
+		(host, end, start),
+	)
+	if clash:
+		frappe.throw(_(TAKEN))
 
 
 def reschedule(name, start, by="host"):
@@ -91,12 +114,13 @@ def reschedule(name, start, by="host"):
 		frappe.throw(_("This meeting is {0} and can't be moved.").format(_(booking.status).lower()))
 	start = get_datetime(start)
 	meeting = frappe.get_doc("Meeting Type", booking.meeting_type)
-	frappe.db.get_value("Meeting Type", meeting.name, "name", for_update=True)
 	# The booking's own blocks are its old time; take them off before asking who's free.
 	remove_blocks(booking)
 	host = booking.host if by == "calendar" else choose_host(meeting, start, existing_owner=booking.host)
 	if not host:
 		frappe.throw(_(TAKEN))
+	if by != "calendar":
+		claim(host, start, add_to_date(start, minutes=cint(meeting.minutes) + cint(meeting.buffer_minutes)))
 	if host != booking.host:
 		for row in booking.attendees:
 			if row.role == "Host":
@@ -113,9 +137,11 @@ def reschedule(name, start, by="host"):
 			"sequence": cint(booking.sequence) + 1,
 		}
 	)
+	_skip_passed_reminders(booking)
 	booking.save(ignore_permissions=True)
 	place_blocks(booking)
 	_update_task(booking, due_date=start, assigned_to=host)
+	booking.db_set("meet_link", _meet_link(booking))
 	_tell(booking, "rescheduled")
 	return booking
 
@@ -124,6 +150,8 @@ def cancel(name, by="host", reason=None):
 	booking = frappe.get_doc(BOOKING, name)
 	if booking.status == "Cancelled":
 		return booking
+	if booking.status in CLOSED:
+		frappe.throw(_("This meeting is {0}; it can't be cancelled.").format(_(booking.status).lower()))
 	booking.update({"status": "Cancelled", "cancel_reason": (reason or "").strip()[:1000] or None, "sequence": cint(booking.sequence) + 1})
 	booking.save(ignore_permissions=True)
 	remove_blocks(booking)
@@ -226,6 +254,36 @@ def booked_tasks(user):
 	)
 
 
+def _skip_passed_reminders(booking):
+	"""A meeting booked inside a reminder's window doesn't get that reminder minutes
+	after its confirmation."""
+	now = now_datetime()
+	start = get_datetime(booking.starts_on)
+	for flag, hours in (("sent_24h", 24), ("sent_1h", 1)):
+		if start - timedelta(hours=hours) <= now:
+			booking.set(flag, 1)
+
+
+def _meet_link(booking):
+	"""Frappe's Google sync stores the Meet link straight on the Event as it inserts it."""
+	if not booking.crm_task:
+		return booking.meet_link
+	link = frappe.db.get_value(
+		"Event", {"reference_doctype": "CRM Task", "reference_docname": booking.crm_task}, "google_meet_link"
+	)
+	return link or booking.meet_link
+
+
+def _record_for_lead(lead):
+	"""A lead with an open deal books on the deal: that's where demos belong."""
+	deal = frappe.db.get_value("CRM Deal", {"lead": lead, "status": ["in", _open_deal_statuses()]}, "name")
+	return ("CRM Deal", deal) if deal else ("CRM Lead", lead)
+
+
+def _open_deal_statuses():
+	return frappe.get_all("CRM Deal Status", filters={"type": ["not in", ("Won", "Lost")]}, pluck="name") or [""]
+
+
 def _update_task(booking, **values):
 	if not booking.crm_task:
 		return
@@ -244,7 +302,7 @@ def _tell(booking, kind, *args):
 
 
 def _person(visitor):
-	name = (visitor.get("name") or "").strip()[:140]
+	name = " ".join((visitor.get("name") or "").split())[:140]
 	first, _sep, last = name.partition(" ")
 	email = touch_rules.normalise_email(visitor.get("email") or "")
 	if not (first and email and frappe.utils.validate_email_address(email)):
@@ -259,10 +317,7 @@ def _person(visitor):
 
 def _existing_record(person):
 	leads = touch_rules.find_leads(person.get("email"), person.get("mobile_no"))
-	if not leads:
-		return None
-	deal = frappe.db.get_value("CRM Deal", {"lead": leads[0]}, "name")
-	return ("CRM Deal", deal) if deal else ("CRM Lead", leads[0])
+	return _record_for_lead(leads[0]) if leads else None
 
 
 def _attendees(meeting, host):
@@ -271,7 +326,7 @@ def _attendees(meeting, host):
 	return rows
 
 
-def _task(booking, meeting):
+def _task(booking, meeting, answers=None):
 	task = frappe.get_doc(
 		{
 			"doctype": "CRM Task",
@@ -282,9 +337,7 @@ def _task(booking, meeting):
 			"assigned_to": booking.host,
 			"start_date": booking.starts_on.date() if hasattr(booking.starts_on, "date") else get_datetime(booking.starts_on).date(),
 			"due_date": booking.starts_on,
-			"description": _("Booked online by {0} ({1}).").format(
-				frappe.utils.escape_html(booking.visitor_name or ""), frappe.utils.escape_html(booking.visitor_email)
-			),
+			"description": _description(booking, answers or {}),
 			"reference_doctype": booking.reference_doctype,
 			"reference_docname": booking.reference_name,
 		}
@@ -293,6 +346,16 @@ def _task(booking, meeting):
 	# The calendar finds the booking from this while the task is being made.
 	task.flags.booking = booking.name
 	return task.insert(ignore_permissions=True).name
+
+
+ANSWER_LABELS = {"staff_size": "Team size", "current_system": "Uses today", "notes": "Wants us to prepare"}
+
+
+def _description(booking, answers):
+	escape = frappe.utils.escape_html
+	lines = [_("Booked online by {0} ({1}).").format(escape(booking.visitor_name or ""), escape(booking.visitor_email))]
+	lines += [f"{_(label)}: {escape(str(answers[key]))}" for key, label in ANSWER_LABELS.items() if answers.get(key)]
+	return "".join(f"<p>{line}</p>" for line in lines)
 
 
 def _move_stage(doctype, name):

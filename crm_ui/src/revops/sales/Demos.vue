@@ -88,6 +88,12 @@
 					<dd>{{ current.visitor_name }} · {{ current.visitor_email }}<span v-if="current.visitor_mobile"> · {{ current.visitor_mobile }}</span></dd>
 					<dt class="text-ink-gray-5">Joining</dt>
 					<dd>{{ current.attendees.map((a) => fullName(a.user) + (a.role === 'Host' ? ' (host)' : '')).join(', ') }}</dd>
+					<template v-for="(label, key) in ANSWERS" :key="key">
+						<template v-if="current.answers?.[key]">
+							<dt class="text-ink-gray-5">{{ label }}</dt>
+							<dd>{{ current.answers[key] }}</dd>
+						</template>
+					</template>
 					<dt class="text-ink-gray-5">Status</dt>
 					<dd><Badge :theme="STATUS_THEME[current.status]" :label="current.status" /></dd>
 				</dl>
@@ -136,6 +142,8 @@ const BUCKETS = [
 	{ label: 'Past', value: 'past', empty: 'No past meetings.' },
 	{ label: 'Cancelled', value: 'cancelled', empty: 'Nothing cancelled.' },
 ]
+// What the visitor told us on the booking page.
+const ANSWERS = { staff_size: 'Team size', current_system: 'Uses today', notes: 'Wants us to prepare' }
 const STATUS_THEME = { Booked: 'blue', Rescheduled: 'orange', Held: 'green', 'No-show': 'red', Cancelled: 'gray' }
 
 const router = useRouter()
