@@ -86,7 +86,7 @@ def embed_snippet(name):
 	slug = frappe.db.get_value(TYPE, name, "slug")
 	src = public_url(f"/book/{slug}")
 	return (
-		f'<iframe id="onebook-booking" src="{src}" style="width:100%;border:0;min-height:640px" '
+		f'<iframe id="onebook-booking" src="{src}" style="width:100%;border:0;min-height:420px" '
 		f'title="Book a meeting with Onebook"></iframe>\n'
 		"<script>\n"
 		"  // Pass this page's UTM tags to the booking page, then size the frame to it.\n"

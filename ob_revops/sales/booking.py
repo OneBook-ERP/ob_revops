@@ -14,7 +14,8 @@ BOOKABLE = ("CRM Deal", "CRM Lead")
 OWNER_FIELD = {"CRM Deal": "deal_owner", "CRM Lead": "lead_owner"}
 
 
-@frappe.whitelist()
+# POST: the first call writes the record's key, and Frappe rolls back writes in a GET.
+@frappe.whitelist(methods=["POST"])
 def get_booking_link(doctype, name):
 	from ob_revops.sales.booking_mail import public_url
 

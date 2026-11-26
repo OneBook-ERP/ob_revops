@@ -6,6 +6,7 @@ except first names of the hosts. Slots travel as UTC ISO strings; the page shows
 them in the visitor's own time zone. Rate-limited per IP like the old booking page.
 """
 
+import os
 from zoneinfo import available_timezones
 
 import frappe
@@ -126,6 +127,14 @@ def invite(t):
 	from ob_revops.sales.booking_mail import ics
 
 	return ics(_by_token(t))
+
+
+def asset_version():
+	"""Changes whenever the page's own script or stylesheet does, so a deploy reaches
+	visitors whose browsers cached the old files."""
+	folder = frappe.get_app_path("ob_revops", "public", "booking")
+	stamps = [os.path.getmtime(os.path.join(folder, name)) for name in ("booking.js", "booking.css")]
+	return str(int(max(stamps)))
 
 
 def meeting_type(slug):

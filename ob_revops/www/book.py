@@ -4,7 +4,7 @@ import frappe
 from frappe.sessions import get_csrf_token
 from frappe.utils import get_system_timezone
 
-from ob_revops.sales.booking_page import meeting_type
+from ob_revops.sales.booking_page import asset_version, meeting_type
 
 LOCATIONS = {"Google Meet": "Google Meet", "Phone": "Phone call", "Office": "At our office", "Fixed link": "Video call"}
 
@@ -15,6 +15,7 @@ def get_context(context):
 	meeting = meeting_type(frappe.form_dict.slug)
 	_allow_embedding(meeting)
 	context.no_cache = 1
+	context.asset_version = asset_version()
 	context.title = f"{meeting.title} · Onebook"
 	context.meeting = frappe._dict(
 		slug=meeting.slug,

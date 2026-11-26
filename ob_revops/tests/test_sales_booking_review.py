@@ -181,3 +181,26 @@ class TestAnswersReachCRM(MailedCase):
 		bookings.book(self.type.name, self.slot, person)
 		comments = frappe.get_all("Comment", {"reference_doctype": "CRM Lead", "reference_name": lead.name}, pluck="content")
 		self.assertTrue(any("Came back through" in (c or "") for c in comments), comments)
+
+
+class TestAssets(BookingCase):
+	def test_page_assets_carry_a_version_so_deploys_reach_visitors(self):
+		from ob_revops.www import book
+
+		frappe.local.response_headers = frappe._dict()
+		frappe.form_dict.slug = self.type.name
+		context = frappe._dict()
+		book.get_context(context)
+		self.assertTrue(context.asset_version)
+		html = frappe.render_template("ob_revops/www/book.html", context)
+		self.assertIn(f"/assets/ob_revops/booking/booking.js?v={context.asset_version}", html)
+		self.assertIn(f"/assets/ob_revops/booking/booking.css?v={context.asset_version}", html)
+
+
+class TestBookingLinkKeepsItsKey(IntegrationTestCase):
+	def test_the_link_is_made_by_post_so_its_new_key_is_saved(self):
+		# Frappe rolls back writes made in a GET; a key made there never reached the
+		# database and the visitor booked as a stranger.
+		from ob_revops.sales.booking import get_booking_link
+
+		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func.get(get_booking_link), ["POST"])

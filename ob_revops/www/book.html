@@ -9,7 +9,7 @@
 	<meta property="og:description" content="{{ meeting.pitch or '' }}">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="/assets/ob_revops/booking/booking.css">
+	<link rel="stylesheet" href="/assets/ob_revops/booking/booking.css?v={{ asset_version }}">
 </head>
 <body>
 <div class="ob-shell" data-ob-booking="{{ config | e }}">
@@ -109,6 +109,6 @@
 		</section>
 	</main>
 </div>
-<script src="/assets/ob_revops/booking/booking.js"></script>
+<script src="/assets/ob_revops/booking/booking.js?v={{ asset_version }}"></script>
 </body>
 </html>

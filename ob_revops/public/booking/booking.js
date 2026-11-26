@@ -14,9 +14,11 @@
 	// Brand panel off inside an iframe or with ?embed=1.
 	if (window.self !== window.top || params.get('embed') === '1') document.body.classList.add('ob-embed')
 	if (window.self !== window.top && 'ResizeObserver' in window) {
+		// The card's own height: the document's scroll height is never smaller than the
+		// frame, so the frame could grow but never shrink back after the form.
 		new ResizeObserver(() =>
-			window.parent.postMessage({ type: 'onebook-booking-height', height: document.documentElement.scrollHeight }, '*'),
-		).observe(document.body)
+			window.parent.postMessage({ type: 'onebook-booking-height', height: Math.ceil(root.getBoundingClientRect().height) + 2 }, '*'),
+		).observe(root)
 	}
 
 	async function call(method, args, post) {

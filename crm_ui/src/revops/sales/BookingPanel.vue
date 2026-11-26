@@ -15,7 +15,7 @@
 <script setup>
 import { ref } from 'vue'
 import { Button, toast } from 'frappe-ui'
-import { get } from '@/revops/api'
+import { call } from '@/revops/api'
 import Panel from '@/revops/sales/Panel.vue'
 
 const props = defineProps({ deal: { type: String, required: true } })
@@ -26,7 +26,7 @@ const window = globalThis
 async function copy() {
 	loading.value = true
 	try {
-		link.value = link.value || (await get('ob_revops.sales.booking.get_booking_link', { doctype: 'CRM Deal', name: props.deal }))
+		link.value = link.value || (await call('ob_revops.sales.booking.get_booking_link', { doctype: 'CRM Deal', name: props.deal }))
 		await navigator.clipboard.writeText(link.value)
 		toast.success('Booking link copied')
 	} catch (error) {
